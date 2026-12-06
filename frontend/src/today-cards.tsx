@@ -1,0 +1,86 @@
+import { useQuery } from '@tanstack/react-query';
+
+import { LoadFailed, LoadingRegion } from './components/load-state/load-state';
+import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { aiOrigin } from './lib/ai-chat';
+import { ROOT_DOMAIN } from './lib/auth-config';
+import { appLabel, appLink, fetchToday, type TodayCard } from './today-data';
+
+// #1312 Today across the apps: one card per app with its headline and figures, and a link that opens the app.
+// An app with nothing recorded says so and the link reads "Add"; an app that did not answer shows that, not a blank.
+
+function AppCard({ card }: { card: TodayCard }) {
+  const label = appLabel(card.app);
+  if ('error' in card) {
+    return (
+      <li className="rounded-md border border-border p-3" data-app={card.app}>
+        <p className="font-medium">{label}</p>
+        <p className="text-body-sm text-muted-foreground">Could not load: {card.error}</p>
+      </li>
+    );
+  }
+  const { summary } = card;
+  const href = appLink(card.app, summary.path);
+  return (
+    <li className="flex flex-col gap-1 rounded-md border border-border p-3" data-app={card.app}>
+      <p className="font-medium">{label}</p>
+      <p className={summary.empty ? 'text-body-sm text-muted-foreground' : 'text-body-sm'}>
+        {summary.headline}
+      </p>
+      {summary.items.length > 0 ? (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-body-sm text-muted-foreground">
+          {summary.items.map((item) => (
+            <div key={item.label} className="contents">
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {href ? (
+        <a className="self-start text-body-sm underline" href={href}>
+          {summary.empty ? 'Add' : 'Open'}
+          <span className="sr-only"> {label}</span>
+        </a>
+      ) : null}
+    </li>
+  );
+}
+
+/** `origin` is for tests; in the app it comes from the address (null on local, IP and apex hosts, where there is no AI service). */
+export function TodayCards({ origin }: { origin?: string | null }) {
+  const resolved = origin !== undefined ? origin : aiOrigin(window.location, ROOT_DOMAIN);
+  const query = useQuery({
+    queryKey: ['today', resolved],
+    queryFn: ({ signal }) => fetchToday(resolved as string, signal),
+    enabled: resolved !== null,
+    retry: false,
+  });
+  if (resolved === null) return null;
+  return (
+    <Card aria-labelledby="today-title" role="region">
+      <CardHeader>
+        <CardTitle id="today-title" asHeading="h2">
+          Today
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {query.isPending ? (
+          <LoadingRegion label="Loading today" shape="card" />
+        ) : query.isError ? (
+          <LoadFailed message={query.error.message} onRetry={() => void query.refetch()} />
+        ) : query.data.length === 0 ? (
+          <p className="text-body-sm text-muted-foreground">
+            No app answers yet. Each app shows up here once it offers its daily summary.
+          </p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {query.data.map((card) => (
+              <AppCard key={card.app} card={card} />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
