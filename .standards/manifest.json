@@ -1,5 +1,5 @@
 {
-  "centralSha": "731d60c6ae9dbc7a6ec08524276782d5975dc0ba",
+  "centralSha": "5c31ec1015a5b4f3bc19fb8d02f6fe32f4dcbc1b",
   "profile": "app",
   "project": "home",
   "files": {
@@ -225,7 +225,7 @@
     },
     ".standards/lib/render.mjs": {
       "mode": "full",
-      "sha256": "4d6e68367c0d24b2d5771cd5cfad0bcb6e28a9d16efa975b01be7517f2ae1a93",
+      "sha256": "79c6a253da66075d2343b7b11e9ad7030d50ea51937c4029216614233a4ad7f0",
       "source": "scripts/lib/render.mjs"
     },
     ".standards/lib/screen-checks.mjs": {
@@ -324,6 +324,11 @@
       "sha256": "b8c8c92d71ccec8b14bdb61746dd834b253dfe8f6603d864f95381ea046d36ab",
       "source": "templates/app/backend/src/standard/http.ts"
     },
+    "backend/src/standard/jobs.ts": {
+      "mode": "full",
+      "sha256": "bd68835fd602904e14471809c69f3ca69112d0d1b8c1cfa924ef6df723365420",
+      "source": "templates/jobs/backend/src/standard/jobs.ts"
+    },
     "backend/src/standard/level-tables.sql": {
       "mode": "full",
       "sha256": "dd9769af8ce1c447bee3303aed1f5c8d229baf3b3342d510cc5c11b2cd0de9eb",
@@ -363,6 +368,11 @@
       "mode": "full",
       "sha256": "ebbb4ec89710d1f410ad274c617715f2cef21415c4ffd7fabdb400fc3e2c06c1",
       "source": "templates/app/backend/src/standard/tools.ts"
+    },
+    "backend/src/standard/web-push.ts": {
+      "mode": "full",
+      "sha256": "710baf04cf86d7eb0c331e93b575fbd6311d5c8a530188d9cda50db7c8931f6c",
+      "source": "templates/web-push/backend/src/standard/web-push.ts"
     },
     "backend/test/standard-api.test.ts": {
       "mode": "full",
@@ -1516,6 +1526,11 @@
       "sha256": "64b70ad49d2250c9a3b8d9f8617228a044ea97c5bb49ce82a5c13f21551797c4",
       "source": "design-system/delivery/ui/frontend/src/lib/utils.ts"
     },
+    "frontend/src/lib/web-push.ts": {
+      "mode": "full",
+      "sha256": "8a7dc27a2057595ae939def48d3c66121586fa31f22e962d3424b4abeffc3edd",
+      "source": "templates/web-push/frontend/src/lib/web-push.ts"
+    },
     "frontend/src/main.tsx": {
       "mode": "full",
       "sha256": "18e75af9c06aef0c8e67e319853f90016ee90a53880bcae405a67fbb42f80743",
@@ -1578,7 +1593,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "6f40c126f9829f7b6b8a670e48a30492f6372a1835050c6c4e4edd87aa43d31d",
+      "sha256": "3d92c4654b22e7dd8920a9308337fffa1c8dd738b65542701114c04898c7e840",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {
