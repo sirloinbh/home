@@ -40,7 +40,7 @@
     "typescript": "5.9.3",
     "vite": "6.4.5",
     "vitest": "5.0.3",
-    "@sirloinbh/tsconfig": "1.0.0"
+    "@sirloinbh/tsconfig": "1.1.0"
   },
   "engines": {
     "node": "24.21.0",
