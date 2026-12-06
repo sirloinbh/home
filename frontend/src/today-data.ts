@@ -4,7 +4,7 @@ import { APPS } from './lib/apps';
 // `POST /api/chat/today` with `{ cards }`: one `{ app, summary }` or `{ app, error }` per app. Same cookie and guard
 // header as the AI shell.
 
-export type TodaySummary = {
+type TodaySummary = {
   date: string;
   headline: string;
   items: { label: string; value: string }[];
