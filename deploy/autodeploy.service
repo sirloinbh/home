@@ -1,0 +1,15 @@
+# Managed file. Edit it in sirloinbh/project-standards templates/deploy/deploy/
+[Unit]
+Description=Home pull-based deployment of origin/main
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=docker
+WorkingDirectory=/opt/home
+# Copied first: the deploy checks out a new commit while this script runs.
+ExecStart=/bin/bash -c 'cp /opt/home/deploy/autodeploy.sh /tmp/home-autodeploy.sh && exec /bin/bash /tmp/home-autodeploy.sh'
+TimeoutStartSec=45min
+Nice=10

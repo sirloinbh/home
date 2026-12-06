@@ -1,0 +1,13 @@
+# Managed file. Edit it in sirloinbh/project-standards templates/app/deploy/
+[Unit]
+Description=Home health check signal for healthchecks.io
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/home
+# Copied first: a deploy may check out a new commit while this script runs.
+ExecStart=/bin/bash -c 'cp /opt/home/deploy/notify.sh /tmp/home-notify.sh && exec /bin/bash /tmp/home-notify.sh health'
+TimeoutStartSec=2min

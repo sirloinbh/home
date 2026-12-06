@@ -1,0 +1,14 @@
+# Managed file. Edit it in sirloinbh/project-standards templates/deploy/deploy/
+[Unit]
+Description=Home weekly restore check of the newest database dump
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=docker
+WorkingDirectory=/opt/home
+ExecStart=/bin/bash -c 'cp /opt/home/deploy/backup.sh /tmp/home-restore-check.sh && exec /bin/bash /tmp/home-restore-check.sh verify'
+TimeoutStartSec=30min
+Nice=10
