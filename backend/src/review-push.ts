@@ -27,7 +27,7 @@ export type NotifyReview = (review: Review) => Promise<boolean>;
 /** Every 30 minutes: cheap (one request), and a review written late or a retry is caught within the hour. */
 export const DEFAULT_REVIEW_PUSH_CRON = '*/30 * * * *';
 /** A review older than this is not pushed (a new subscription should not announce last week's review). */
-export const MAX_REVIEW_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const MAX_REVIEW_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
 const TIMEOUT_MS = 15_000;
 const answer = z.object({

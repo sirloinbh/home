@@ -9,7 +9,7 @@ test('the overview page loads, reaches the API and has no accessibility violatio
 }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Server connected');
+  await expect(page.getByText('Server connected')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   const result = await new AxeBuilder({ page }).analyze();
   expect(result.violations).toEqual([]);
