@@ -1,0 +1,94 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+
+import { TodayCards } from './today-cards';
+import { appLink, fetchToday } from './today-data';
+
+const summary = (headline: string, empty = false) => ({
+  date: '2026-12-07',
+  headline,
+  items: empty ? [] : [{ label: 'Sets', value: '14' }],
+  empty,
+  path: '/today',
+});
+
+const answer = (status: number, body: unknown) =>
+  vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
+
+const show = (origin: string | null = 'https://ai.daysofme.com') =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TodayCards origin={origin} />
+    </QueryClientProvider>,
+  );
+
+afterEach(() => vi.unstubAllGlobals());
+
+test('appLink joins the app address and the summary path, and knows only listed apps', () => {
+  expect(appLink('study-log', '/today')).toBe('https://study-log.daysofme.com/today');
+  expect(appLink('study-log', 'today')).toBe('https://study-log.daysofme.com/today');
+  expect(appLink('unknown-app', '/today')).toBeNull();
+});
+
+test('one card per app with its headline and figures, and a link into the app', async () => {
+  const fetchMock = answer(200, {
+    cards: [
+      { app: 'workout-memo', summary: summary('2 workouts, 14 sets') },
+      { app: 'study-log', summary: summary('Nothing recorded today', true) },
+      { app: 'health-log', error: 'The app did not answer' },
+    ],
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  show();
+  expect(await screen.findByText('2 workouts, 14 sets')).toBeInTheDocument();
+  const cards = screen.getAllByRole('listitem');
+  expect(within(cards[0]).getByText('Sets')).toBeInTheDocument();
+  expect(within(cards[0]).getByRole('link', { name: /Open/ })).toHaveAttribute(
+    'href',
+    'https://workout-memo.daysofme.com/today',
+  );
+  // Nothing recorded: the link offers to add.
+  expect(within(cards[1]).getByRole('link', { name: /Add/ })).toHaveAttribute(
+    'href',
+    'https://study-log.daysofme.com/today',
+  );
+  // An app that did not answer says so and has no link.
+  expect(within(cards[2]).getByText('Could not load: The app did not answer')).toBeInTheDocument();
+  expect(within(cards[2]).queryByRole('link')).toBeNull();
+  const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toBe('https://ai.daysofme.com/api/chat/today');
+  expect(init.method).toBe('POST');
+  expect(init.credentials).toBe('include');
+  expect(init.headers).toMatchObject({ 'x-requested-with': 'ai-shell' });
+});
+
+test('with no cards the card says no app answers yet', async () => {
+  vi.stubGlobal('fetch', answer(200, { cards: [] }));
+  show();
+  expect(await screen.findByText(/No app answers yet/)).toBeInTheDocument();
+});
+
+test('a refused request shows the server message and a retry', async () => {
+  vi.stubGlobal('fetch', answer(401, { error: 'Sign in first' }));
+  show();
+  expect(await screen.findByText('Sign in first')).toBeInTheDocument();
+});
+
+test('an unreachable service is explained', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.reject(new TypeError('offline'))),
+  );
+  await expect(fetchToday('https://ai.daysofme.com')).rejects.toThrow(
+    'Cannot reach the AI service',
+  );
+});
+
+test('without an AI service (local, IP, apex) the card is not shown', () => {
+  const fetchMock = answer(200, { cards: [] });
+  vi.stubGlobal('fetch', fetchMock);
+  const { container } = show(null);
+  expect(container).toBeEmptyDOMElement();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
