@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HomeIcon } from 'lucide-react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
+import { CaptureCard } from './capture-card';
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { Toaster } from './components/ui/sonner';
 import { healthText, useHealth } from './health';
@@ -29,6 +30,7 @@ function Overview() {
       <p role="status" className="text-caption">
         {healthText(health)}
       </p>
+      <CaptureCard />
       <WeeklyReviewCard />
     </section>
   );
