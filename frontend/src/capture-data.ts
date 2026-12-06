@@ -5,7 +5,7 @@ import { ROOT_DOMAIN } from './lib/auth-config';
 // approved ones: `POST /api/chat/capture` answers `{ captureId, proposals, note }`, `POST /api/chat/capture/confirm`
 // answers `{ results }`. Same cookie and guard header as the AI shell. Proposals expire after 10 minutes.
 
-export type Proposal = { id: string; app: string; tool: string; input: unknown };
+type Proposal = { id: string; app: string; tool: string; input: unknown };
 export type Proposed = { captureId: string; proposals: Proposal[]; note: string };
 export type CaptureResult = { id: string; ok: boolean; summary: string };
 
