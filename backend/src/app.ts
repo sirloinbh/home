@@ -3,10 +3,12 @@ import express from 'express';
 import type { Pool } from 'pg';
 import { types } from 'pg';
 
+import { pushLog } from './review-push.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { createErrorHandler, notFound, requestLog } from './routes/shared.js';
 import { setInt8Parser } from './standard/db.js';
 import { apiRateLimit } from './standard/rate-limit.js';
+import { registerPushRoutes, type SendPush, type VapidConfig } from './standard/web-push.js';
 
 // BIGINT ids come back as numbers, and a value above 2^53 throws (ADR-0025, docs/conventions/pg-ids-and-rows.md).
 setInt8Parser(types);
@@ -15,7 +17,14 @@ types.setTypeParser(1082, (value) => value);
 
 // Feature routes live in routes/<feature>.ts as register<Feature>Routes(app, pool) and are added
 // here. Each new route also needs an entry in openapi.ts (`npm run openapi -w backend`).
-export function createApp(pool: Pool, options: { auth?: express.RequestHandler } = {}) {
+export function createApp(
+  pool: Pool,
+  options: {
+    auth?: express.RequestHandler;
+    push?: { vapid: VapidConfig; send: SendPush };
+    jobsStatus?: express.RequestHandler;
+  } = {},
+) {
   const app = express();
   app.disable('x-powered-by');
   // First, so every request, a 401 from the sign-in included, gets a request ID and one log line (#552).
@@ -28,6 +37,14 @@ export function createApp(pool: Pool, options: { auth?: express.RequestHandler }
   if (options.auth) app.use('/api', options.auth);
   app.get('/api/me', meHandler);
   registerHealthRoutes(app, pool);
+  registerPushRoutes(app, {
+    db: pool,
+    vapid: options.push?.vapid,
+    send: options.push?.send,
+    log: pushLog,
+  });
+  // Job queues, recent runs and dead letters, behind the sign-in above (ADR-0018).
+  if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
   app.use('/api', notFound);
   app.use(createErrorHandler({ fields: true })); // fields: a validation 400 also lists the invalid fields by path (#674)
   return app;
