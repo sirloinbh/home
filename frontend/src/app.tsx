@@ -6,6 +6,7 @@ import { AppShell, type NavItem } from './components/layout/app-shell';
 import { Toaster } from './components/ui/sonner';
 import { healthText, useHealth } from './health';
 import { AccountActions, SignInGate } from './sign-in';
+import { WeeklyReviewCard } from './weekly-review';
 
 // Every page URL lives here (docs/directory-rules.md in the central repository).
 const pages = { overview: '/' } as const;
@@ -18,7 +19,7 @@ const queryClient = new QueryClient();
 function Overview() {
   const health = useHealth();
   return (
-    <section aria-labelledby="overview-title" className="flex flex-col gap-2">
+    <section aria-labelledby="overview-title" className="flex flex-col gap-4">
       <h1 id="overview-title">Overview</h1>
       <p className="text-body text-muted-foreground">
         A personal home screen that shows today across all apps (workout, meals and sleep, spending,
@@ -28,6 +29,7 @@ function Overview() {
       <p role="status" className="text-caption">
         {healthText(health)}
       </p>
+      <WeeklyReviewCard />
     </section>
   );
 }
