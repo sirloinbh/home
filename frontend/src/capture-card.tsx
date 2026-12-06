@@ -1,0 +1,186 @@
+import { useId, useState } from 'react';
+
+import {
+  captureOrigin,
+  type CaptureResult,
+  confirmCapture,
+  nameText,
+  proposeCapture,
+  type Proposed,
+  valueLines,
+} from './capture-data';
+import { BusyButton } from './components/busy-button/busy-button';
+import { Button } from './components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { Checkbox } from './components/ui/checkbox';
+import { Input } from './components/ui/input';
+import { Label } from './components/ui/label';
+import { Notice } from './components/ui/notice';
+import { errorText, useNotice } from './lib/use-notice';
+
+// #5 One line of plain language becomes records in the apps, after one confirmation (project-standards#1313).
+// Step 1 asks shared-ai what the sentence would record (nothing runs); step 2 lists the proposals, each can be left
+// out, and only the approved ones run. The page shows what each one did.
+
+/** `origin` is for tests; in the app it comes from the address (null where there is no AI service). */
+export function CaptureCard({ origin }: { origin?: string | null }) {
+  const resolved = origin !== undefined ? origin : captureOrigin();
+  const inputId = useId();
+  const [text, setText] = useState('');
+  const [proposed, setProposed] = useState<Proposed | undefined>(undefined);
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const [results, setResults] = useState<CaptureResult[] | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const { notice, status, error, clear } = useNotice();
+  if (resolved === null) return null;
+
+  const reset = () => {
+    setProposed(undefined);
+    setSkipped(new Set());
+    setResults(undefined);
+    clear();
+  };
+
+  const ask = async () => {
+    const sentence = text.trim();
+    if (!sentence || busy) return;
+    setBusy(true);
+    reset();
+    try {
+      const answer = await proposeCapture(resolved, sentence);
+      if (answer.proposals.length === 0)
+        status(answer.note || 'Nothing to record from that sentence.');
+      else setProposed(answer);
+    } catch (cause) {
+      error(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirm = async () => {
+    if (!proposed || busy) return;
+    const approve = proposed.proposals.filter((p) => !skipped.has(p.id)).map((p) => p.id);
+    if (approve.length === 0) return;
+    setBusy(true);
+    clear();
+    try {
+      const answer = await confirmCapture(resolved, proposed.captureId, approve);
+      setResults(answer.results);
+      setProposed(undefined);
+      setText('');
+      status(
+        answer.results.every((r) => r.ok)
+          ? 'Recorded.'
+          : 'Some records could not be created. See the list.',
+      );
+    } catch (cause) {
+      error(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const approved = proposed ? proposed.proposals.length - skipped.size : 0;
+
+  return (
+    <Card role="region" aria-labelledby="capture-title">
+      <CardHeader>
+        <CardTitle id="capture-title" asHeading="h2">
+          Quick capture
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <form
+          className="flex flex-col gap-2 sm:flex-row sm:items-end"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void ask();
+          }}
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <Label htmlFor={inputId}>What did you do?</Label>
+            <Input
+              id={inputId}
+              value={text}
+              maxLength={500}
+              placeholder="bench 60kg 5x5, or lunch kimchi stew 9000 won"
+              onChange={(event) => setText(event.target.value)}
+            />
+          </div>
+          <BusyButton type="submit" busy={busy && !proposed} busyLabel="Reading">
+            Review
+          </BusyButton>
+        </form>
+        <Notice notice={notice} />
+        {proposed ? (
+          <section aria-label="Records to create" className="flex flex-col gap-3">
+            <p className="text-body-sm text-muted-foreground">
+              {proposed.note ||
+                'These records would be created. Nothing is saved until you confirm.'}
+            </p>
+            <ul className="flex flex-col gap-2">
+              {proposed.proposals.map((proposal) => {
+                const id = `${inputId}-${proposal.id}`;
+                return (
+                  <li
+                    key={proposal.id}
+                    className="flex items-start gap-3 rounded-md border border-border p-3"
+                  >
+                    <Checkbox
+                      id={id}
+                      checked={!skipped.has(proposal.id)}
+                      onCheckedChange={(checked) =>
+                        setSkipped((previous) => {
+                          const next = new Set(previous);
+                          if (checked === true) next.delete(proposal.id);
+                          else next.add(proposal.id);
+                          return next;
+                        })
+                      }
+                    />
+                    <Label
+                      htmlFor={id}
+                      className="flex min-w-0 flex-col items-start gap-1 font-normal"
+                    >
+                      <span className="font-medium">
+                        {nameText(proposal.app)}: {nameText(proposal.tool)}
+                      </span>
+                      <span className="text-body-sm break-words text-muted-foreground">
+                        {valueLines(proposal.input).join(' · ')}
+                      </span>
+                    </Label>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <BusyButton
+                type="button"
+                busy={busy}
+                busyLabel="Recording"
+                disabled={approved === 0}
+                onClick={() => void confirm()}
+              >
+                Record {approved} {approved === 1 ? 'item' : 'items'}
+              </BusyButton>
+              <Button type="button" variant="outline" onClick={reset}>
+                Cancel
+              </Button>
+            </div>
+          </section>
+        ) : null}
+        {results ? (
+          <ul aria-label="What was recorded" className="flex flex-col gap-1 text-body-sm">
+            {results.map((result) => (
+              <li key={result.id} className={result.ok ? 'text-foreground' : 'text-destructive'}>
+                {result.ok ? 'Done: ' : 'Failed: '}
+                {result.summary}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
