@@ -1,0 +1,164 @@
+import * as webpush from 'web-push';
+import { z } from 'zod';
+
+import { HttpError } from './standard/http.js';
+import { type JobLog, type JobQueue, logJob, NonRetryable } from './standard/jobs.js';
+import {
+  createSender,
+  type PushDb,
+  type PushMessage,
+  type SendPush,
+  sendToAll,
+  type VapidConfig,
+  vapidFromEnv,
+} from './standard/web-push.js';
+
+// #8 Push the weekly review (project-standards#1316). shared-ai writes one review per week (Sunday 20:00 Asia/Seoul);
+// this job asks shared-ai for the latest one with the app's service token (`POST /api/service/weekly-review`) and
+// pushes it once to every subscribed device. A review counts as pushed only when at least one device received it,
+// so with no subscribed device (or a failed send) the next run tries again, for reviews written in the last 3 days.
+
+export type Review = { weekStart: string; weekEnd: string; body: string; createdAt: string };
+export type ReviewReader = { latest(): Promise<Review | null> };
+
+/** The push for a review: true when a device received it. */
+export type NotifyReview = (review: Review) => Promise<boolean>;
+
+/** Every 30 minutes: cheap (one request), and a review written late or a retry is caught within the hour. */
+export const DEFAULT_REVIEW_PUSH_CRON = '*/30 * * * *';
+/** A review older than this is not pushed (a new subscription should not announce last week's review). */
+const MAX_REVIEW_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+
+const TIMEOUT_MS = 15_000;
+const answer = z.object({
+  review: z
+    .object({ weekStart: z.string(), weekEnd: z.string(), body: z.string(), createdAt: z.string() })
+    .nullable(),
+});
+
+/** shared-ai's service API with this app's token; the token goes only in the Authorization header. */
+export function createReviewReader(options: {
+  url: string;
+  token: string;
+  fetchImpl?: typeof fetch;
+}): ReviewReader {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  return {
+    async latest() {
+      const response = await fetchImpl(
+        `${options.url.replace(/\/+$/, '')}/api/service/weekly-review`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${options.token}` },
+          body: '{}',
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        },
+      );
+      if (!response.ok)
+        throw new HttpError(
+          response.status,
+          `shared-ai answered ${response.status} for the weekly review`,
+        );
+      return answer.parse(await response.json()).review;
+    },
+  };
+}
+
+type Db = { query<R>(text: string, values?: unknown[]): Promise<{ rows: R[] }> };
+
+/** Plain text of the first lines of the review, for the notification body. */
+export function reviewMessage(review: Review): PushMessage {
+  const text = review.body
+    .replace(/[*_`#>]/g, '')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return {
+    title: 'Your weekly review is ready',
+    body: text.length > 120 ? `${text.slice(0, 119)}…` : text,
+    url: '/',
+    tag: 'weekly-review',
+  };
+}
+
+export function reviewNotifier(
+  db: PushDb,
+  send: SendPush,
+  log?: (message: string) => void,
+): NotifyReview {
+  return async (review) => (await sendToAll(db, send, reviewMessage(review), { log })).sent > 0;
+}
+
+/** `undefined` while the VAPID keys are not set (a user step): then nothing is pushed or marked. */
+export function createPush(
+  env: Record<string, string | undefined> = process.env,
+): { vapid: VapidConfig; send: SendPush } | undefined {
+  const vapid = vapidFromEnv(env);
+  if (!vapid) return undefined;
+  return { vapid, send: createSender(vapid, webpush) };
+}
+
+/** The push failure lines go to the same structured log as the jobs. */
+export const pushLog = (message: string) =>
+  logJob({ level: 'error', event: 'push_failed', message });
+
+export type ReviewPushResult =
+  | { pushed: true; weekStart: string }
+  | { pushed: false; reason: 'no review' | 'too old' | 'already pushed' | 'no push channel' };
+
+/** One run: pushes the latest review if it is recent and not pushed yet. Safe to run twice (the marker is the week). */
+export async function runReviewPush(
+  db: Db,
+  reader: ReviewReader | undefined,
+  notify: NotifyReview | undefined,
+  log: JobLog,
+  now: () => Date = () => new Date(),
+): Promise<ReviewPushResult> {
+  if (!reader || !notify) {
+    log({ event: 'review_push_skipped', reason: 'no push channel' });
+    return { pushed: false, reason: 'no push channel' };
+  }
+  const review = await reader.latest();
+  if (!review) return { pushed: false, reason: 'no review' };
+  if (now().getTime() - Date.parse(review.createdAt) > MAX_REVIEW_AGE_MS)
+    return { pushed: false, reason: 'too old' };
+  const done = await db.query('SELECT 1 FROM review_pushes WHERE week_start = $1', [
+    review.weekStart,
+  ]);
+  if (done.rows.length > 0) return { pushed: false, reason: 'already pushed' };
+  if (!(await notify(review))) {
+    log({ level: 'error', event: 'review_push_failed', weekStart: review.weekStart });
+    // A failed or unsubscribed push throws so the job retries with backoff; the next cron run tries again too.
+    throw new Error('The weekly review push was not delivered');
+  }
+  await db.query(
+    'INSERT INTO review_pushes (week_start) VALUES ($1) ON CONFLICT (week_start) DO NOTHING',
+    [review.weekStart],
+  );
+  return { pushed: true, weekStart: review.weekStart };
+}
+
+export function reviewPushQueue(
+  db: Db,
+  reader: ReviewReader | undefined,
+  notify: NotifyReview | undefined,
+  log: JobLog,
+  options: { cron?: string } = {},
+): JobQueue {
+  return {
+    name: 'review-push',
+    policy: 'singleton',
+    schedule: options.cron || DEFAULT_REVIEW_PUSH_CRON,
+    expireInSeconds: 120,
+    handler: async () => {
+      try {
+        return await runReviewPush(db, reader, notify, log);
+      } catch (error) {
+        // A 4xx from shared-ai (a wrong token, the route not deployed yet) cannot be fixed by retrying.
+        if (error instanceof HttpError && error.status >= 400 && error.status < 500)
+          throw new NonRetryable(error.message);
+        throw error;
+      }
+    },
+  };
+}

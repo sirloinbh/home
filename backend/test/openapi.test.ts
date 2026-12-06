@@ -11,7 +11,7 @@ import { buildOpenApi, schemaOf } from '../src/standard/openapi.js';
 import { responseProblems } from './standard/response.js';
 
 // Routes are only registered here, never called, so no database is needed.
-const app = () => createApp({} as Pool);
+const app = () => createApp({} as Pool, { jobsStatus: (_req, res) => void res.end() });
 
 // The registered `METHOD /path` list. Express 5 keeps the top-level routes in `app.router.stack`; this reads them in
 // the test only, so the managed OpenAPI builder does not depend on Express.

@@ -6,6 +6,7 @@ import { CaptureCard } from './capture-card';
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { Toaster } from './components/ui/sonner';
 import { healthText, useHealth } from './health';
+import { NotificationsCard } from './notifications-card';
 import { AccountActions, SignInGate } from './sign-in';
 import { WeeklyReviewCard } from './weekly-review';
 
@@ -32,6 +33,7 @@ function Overview() {
       </p>
       <CaptureCard />
       <WeeklyReviewCard />
+      <NotificationsCard />
     </section>
   );
 }

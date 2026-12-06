@@ -32,6 +32,15 @@ services:
       AUTH_INTERNAL_URL: ${AUTH_INTERNAL_URL:-http://shared-auth-api:3110}
       # shared-ai's public key; /internal/tools is served only when it is set (docs/ai-tools.md).
       AI_TOOLS_PUBLIC_KEY: ${AI_TOOLS_PUBLIC_KEY:-}
+      # shared-ai's service API and this app's token: the weekly review for the push (#8). No token: no review push.
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://shared-ai-api:3111}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      # Web Push for the weekly review (#8). Any value empty: push is off.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # Weekly review push check (cron, Asia/Seoul). Empty: every 30 minutes.
+      REVIEW_PUSH_CRON: ${REVIEW_PUSH_CRON:-}
     networks:
       default: {}
       shared-auth: {}
