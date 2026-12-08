@@ -8,7 +8,7 @@
 | DB dump                                            | Daily 03:30 (`home-backup.timer`)               | Server `/var/backups/home/home-<date>.sql.gz` and a row-count file `.counts` | 14 days                                       |
 | Pre-deploy DB dump                                 | Every deploy                                    | Same folder, name ends in `-predeploy`                                       | 14 days                                       |
 | Off-server copy                                    | Every dump                                      | S3 `s3://<bucket>/home/` (when the server `.env` has a bucket)               | 30 days (bucket lifecycle)                    |
-| `audit_log` rows ([audit-log.md](../audit-log.md)) | Deleted by the daily DB dump, after the dump    | App DB                                                                       | 365 days in the DB, then 14 more in the dumps |
+| `audit_log` rows ([audit-log.md](https://github.com/sirloinbh/project-standards/blob/main/docs/audit-log.md)) | Deleted by the daily DB dump, after the dump    | App DB                                                                       | 365 days in the DB, then 14 more in the dumps |
 | Restore check                                      | Every Sunday 04:30 (`home-restore-check.timer`) | Restores the latest dump into a temporary DB and compares row counts         | Log only                                      |
 | Local DB backup                                    | When needed                                     | PC `backups/` (excluded from git)                                            | Managed by the user                           |
 
