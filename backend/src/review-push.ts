@@ -120,8 +120,9 @@ export async function runReviewPush(
   }
   const review = await reader.latest();
   if (!review) return { pushed: false, reason: 'no review' };
-  if (now().getTime() - Date.parse(review.createdAt) > MAX_REVIEW_AGE_MS)
-    return { pushed: false, reason: 'too old' };
+  // An unreadable date gives NaN, which would pass an age comparison: treat it as too old.
+  const age = now().getTime() - Date.parse(review.createdAt);
+  if (!(age <= MAX_REVIEW_AGE_MS)) return { pushed: false, reason: 'too old' };
   const done = await db.query('SELECT 1 FROM review_pushes WHERE week_start = $1', [
     review.weekStart,
   ]);

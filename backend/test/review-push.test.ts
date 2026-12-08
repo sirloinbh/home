@@ -75,6 +75,20 @@ test('no review, an old review, and a missing push channel push nothing', async 
   assert.equal(db.pushed.size, 0);
 });
 
+test('a review whose createdAt is not a date is not pushed', async () => {
+  const db = memoryDb();
+  const notify = async () => assert.fail('nothing should be sent');
+  const broken = { ...review, createdAt: 'last Sunday' };
+  assert.deepEqual(
+    await runReviewPush(db, { latest: async () => broken }, notify, log, () => NOW),
+    {
+      pushed: false,
+      reason: 'too old',
+    },
+  );
+  assert.equal(db.pushed.size, 0);
+});
+
 test('a push that no device received is not marked, so the next run tries again', async () => {
   const db = memoryDb();
   let delivered = false;
