@@ -14,6 +14,11 @@ export const meSchema = z.object({
     email: z.string().nullable(),
     name: z.string().nullable(),
     image: z.string().nullable(),
+    role: z.string(),
+    plan: z.string(),
+    consentVersion: z.string().nullable(),
+    locale: z.string(),
+    timeZone: z.string(),
   }),
 });
 

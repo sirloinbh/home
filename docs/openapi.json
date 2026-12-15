@@ -343,13 +343,36 @@
                   "string",
                   "null"
                 ]
+              },
+              "role": {
+                "type": "string"
+              },
+              "plan": {
+                "type": "string"
+              },
+              "consentVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "locale": {
+                "type": "string"
+              },
+              "timeZone": {
+                "type": "string"
               }
             },
             "required": [
               "id",
               "email",
               "name",
-              "image"
+              "image",
+              "role",
+              "plan",
+              "consentVersion",
+              "locale",
+              "timeZone"
             ],
             "additionalProperties": false
           }
