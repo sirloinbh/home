@@ -1,5 +1,5 @@
 {
-  "centralSha": "da63682eb3c47c1be96076085379f0275c570081",
+  "centralSha": "aceb251a035c6c639f1ef9e881791b667c75d6b7",
   "profile": "app",
   "project": "home",
   "files": {
@@ -319,6 +319,11 @@
       "sha256": "14c9830c0d4fa071016c5e2ac134f331bad410f31e109e607a57ad8814e55a51",
       "source": "templates/app/backend/src/standard/db.ts"
     },
+    "backend/src/standard/health.ts": {
+      "mode": "full",
+      "sha256": "033b913bc09cad18d90dffc2e86055490075b2e41d71cc7de564ed87919c9544",
+      "source": "templates/app/backend/src/standard/health.ts"
+    },
     "backend/src/standard/http.ts": {
       "mode": "full",
       "sha256": "b8c8c92d71ccec8b14bdb61746dd834b253dfe8f6603d864f95381ea046d36ab",
@@ -446,7 +451,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "cc15920a07ad7c93904e1ee1eeb5ae34144a764c29e3f770b2276dca9eccd82a",
+      "sha256": "ab94c6736ce6b48bf0c95264ab942d01398ce9a17e32782b32aa3caaf0636728",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {
@@ -496,7 +501,7 @@
     },
     "deploy/report.sh": {
       "mode": "full",
-      "sha256": "b38683eedfaaa98f62ef5896a81f4097870af9f8353e75c49795b4786677cfa6",
+      "sha256": "db71d9ce180f226be88a9ae1909f0ecfb9d13509fd39ce2907aba9dc80f44528",
       "source": "templates/deploy/deploy/report.sh.tmpl"
     },
     "deploy/report.timer": {
@@ -2447,7 +2452,7 @@
         "devDependencies.eslint": "10.15.0",
         "devDependencies.eslint-config-prettier": "10.1.8",
         "devDependencies.eslint-plugin-react-hooks": "7.1.1",
-        "devDependencies.eslint-plugin-jsx-a11y-x": "0.2.0",
+        "devDependencies.eslint-plugin-jsx-a11y-x": "0.2.1",
         "devDependencies.eslint-plugin-react-refresh": "0.5.7",
         "devDependencies.eslint-plugin-simple-import-sort": "14.0.0",
         "devDependencies.globals": "16.5.0",
