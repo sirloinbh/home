@@ -12,7 +12,7 @@ This file holds rules that apply only to home. The common instructions are in [A
 
 - After opening a PR, review it 1 or 2 times with std-code-review section 8 (more only while blocking findings remain). Apply the improvements as additional commits, and register fixes that are too big for this PR as new issues.
 - **When all required CI checks on the final head pass, the agent merges the PR** (`--merge --match-head-commit <the verified SHA>`). Do not merge while a check is failing or in progress, do not bypass protection rules (for example `--admin`), do not approve your own PR, do not push directly to main, and do not force push.
-- Once production deploy is connected, merging to main is the deploy. At that point, add the deploy check procedure to this section ([Deployment and operations](docs/deployment.md)).
+- **Merging to main deploys to production** (#52). After each merge, wait for the auto-deploy (up to a few minutes after CI) and check three things: `/opt/home/.deployed` equals the main commit, `https://home.daysofme.com/api/health` answers 200, and `https://home.daysofme.com/api/me` answers 401 without a session. If one is wrong, read `journalctl -u home-autodeploy` and report it ([Deployment and operations](docs/deployment.md)).
 
 ## Project-specific skills and docs
 
