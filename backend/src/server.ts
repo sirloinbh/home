@@ -2,6 +2,7 @@ import { Pool } from 'pg';
 import { PgBoss } from 'pg-boss';
 
 import { createApp } from './app.js';
+import { ownerPush } from './push-owner.js';
 import {
   createPush,
   createReviewReader,
@@ -28,6 +29,7 @@ const mode = process.env.JOBS_MODE || auth ? jobsModeFromEnv() : 'off';
 const jobs = backgroundJobs(mode);
 // Web Push (#8) needs the three VAPID values (a user step); without them push is off and the job marks nothing.
 const push = createPush();
+const jobPush = ownerPush(push, process.env.OWNER_USER_ID);
 // The weekly review comes from shared-ai with this app's service token (AI_SERVICE_URL and AI_SERVICE_TOKEN, a user
 // step: an entry `home:<token>` in shared-ai's AI_SERVICE_TOKENS). Without the token the review push is off.
 const reviews = process.env.AI_SERVICE_TOKEN
@@ -47,9 +49,15 @@ void jobs.start(
     startJobs(
       boss,
       [
-        reviewPushQueue(pool, reviews, push && reviewNotifier(pool, push.send, pushLog), logJob, {
-          cron: process.env.REVIEW_PUSH_CRON,
-        }),
+        reviewPushQueue(
+          pool,
+          reviews,
+          jobPush && reviewNotifier(pool, jobPush.ownerUserId, jobPush.send, pushLog),
+          logJob,
+          {
+            cron: process.env.REVIEW_PUSH_CRON,
+          },
+        ),
       ],
       { mode },
     ),

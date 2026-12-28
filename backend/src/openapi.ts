@@ -50,6 +50,10 @@ export const operations: Record<string, Operation> = {
     summary: 'Remove a Web Push device by its endpoint ({ endpoint })',
     status: [200, 400],
   },
+  'DELETE /api/push/subscriptions': {
+    summary: 'Remove every Web Push device of the signed-in user, or every one but `except`',
+    status: [200, 400, 401],
+  },
   'POST /api/push/test': {
     summary: 'Send a test notification to every subscribed device',
     status: [200, 503],

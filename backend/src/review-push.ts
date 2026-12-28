@@ -8,7 +8,7 @@ import {
   type PushDb,
   type PushMessage,
   type SendPush,
-  sendToAll,
+  sendToUser,
   type VapidConfig,
   vapidFromEnv,
 } from './standard/web-push.js';
@@ -83,10 +83,12 @@ export function reviewMessage(review: Review): PushMessage {
 
 export function reviewNotifier(
   db: PushDb,
+  ownerUserId: string,
   send: SendPush,
   log?: (message: string) => void,
 ): NotifyReview {
-  return async (review) => (await sendToAll(db, send, reviewMessage(review), { log })).sent > 0;
+  return async (review) =>
+    (await sendToUser(db, ownerUserId, send, reviewMessage(review), { log })).sent > 0;
 }
 
 /** `undefined` while the VAPID keys are not set (a user step): then nothing is pushed or marked. */
