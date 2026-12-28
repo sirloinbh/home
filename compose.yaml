@@ -44,6 +44,8 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # The owner's shared-auth user id: the jobs send push notifications to this user's devices. Empty: they send none.
+      OWNER_USER_ID: ${OWNER_USER_ID:-}
       # Weekly review push check (cron, Asia/Seoul). Empty: every 30 minutes.
       REVIEW_PUSH_CRON: ${REVIEW_PUSH_CRON:-}
     networks:
