@@ -14,6 +14,7 @@ import {
   pushSupported,
   sendTestPush,
 } from './lib/web-push';
+import { RefreshFailed } from './refresh-failed';
 
 // #8 Turn the weekly review notification on or off for this device (project-standards#1316). The shared module
 // (lib/web-push.ts) asks permission, subscribes through the service worker and tells the server. On iOS the app must
@@ -82,18 +83,20 @@ export function NotificationsCard() {
           <p className="text-body-sm text-muted-foreground">
             This browser cannot show notifications. On an iPhone, add Home to the home screen first.
           </p>
-        ) : query.isPending ? (
-          <LoadingRegion label="Checking notifications" shape="card" />
-        ) : query.isError ? (
-          <LoadFailed
-            message="Could not check notifications."
-            onRetry={() => void query.refetch()}
-          />
-        ) : state && !state.enabled ? (
+        ) : state === undefined ? (
+          query.isError ? (
+            <LoadFailed
+              message="Could not check notifications."
+              onRetry={() => void query.refetch()}
+            />
+          ) : (
+            <LoadingRegion label="Checking notifications" shape="card" />
+          )
+        ) : !state.enabled ? (
           <p className="text-body-sm text-muted-foreground">
             Notifications are not set up on the server yet.
           </p>
-        ) : state ? (
+        ) : (
           <>
             <p className="text-body-sm text-muted-foreground">
               {state.subscribed
@@ -131,7 +134,8 @@ export function NotificationsCard() {
               )}
             </div>
           </>
-        ) : null}
+        )}
+        {state ? <RefreshFailed query={query} /> : null}
         <Notice notice={notice} />
       </CardContent>
     </Card>

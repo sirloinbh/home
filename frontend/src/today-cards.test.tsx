@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { createQueryClient } from './lib/query';
 import { TodayCards } from './today-cards';
 import { appLink, fetchToday } from './today-data';
 
@@ -23,7 +24,10 @@ const show = (origin: string | null = 'https://ai.daysofme.com') =>
     </QueryClientProvider>,
   );
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 test('appLink joins the app address and the summary path, and knows only listed apps', () => {
   expect(appLink('study-log', '/today')).toBe('https://study-log.daysofme.com/today');
@@ -91,4 +95,50 @@ test('without an AI service (local, IP, apex) the card is not shown', () => {
   const { container } = show(null);
   expect(container).toBeEmptyDOMElement();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test('a failed refresh keeps the loaded cards with a note, and the retry clears it', async () => {
+  const fetchMock = answer(200, {
+    cards: [{ app: 'workout-memo', summary: summary('2 workouts, 14 sets') }],
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const client = createQueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <TodayCards origin="https://ai.daysofme.com" />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('2 workouts, 14 sets');
+  fetchMock.mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
+  await act(() => client.refetchQueries({ queryKey: ['today'] }));
+  expect(await screen.findByText(/Could not refresh/)).toBeInTheDocument();
+  expect(screen.getByText('2 workouts, 14 sets')).toBeInTheDocument();
+  let finish: (response: Response) => void = () => undefined;
+  fetchMock.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByLabelText('Trying again')).toBeInTheDocument();
+  finish(new Response(JSON.stringify({ cards: [] }), { status: 200 }));
+  expect(await screen.findByText(/No app answers yet/)).toBeInTheDocument();
+  expect(screen.queryByText(/Could not refresh/)).toBeNull();
+});
+
+test('coming back to the window within 30 seconds sends no request, later it does', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const fetchMock = answer(200, {
+    cards: [{ app: 'workout-memo', summary: summary('2 workouts, 14 sets') }],
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <TodayCards origin="https://ai.daysofme.com" />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('2 workouts, 14 sets');
+  const focus = () => fireEvent(window, new Event('visibilitychange'));
+  vi.setSystemTime(Date.now() + 29_000);
+  focus();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  vi.setSystemTime(Date.now() + 2_000);
+  focus();
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 });

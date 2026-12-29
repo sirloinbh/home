@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
 import { CaptureCard } from './capture-card';
@@ -6,6 +6,7 @@ import { AppShell, type NavItem } from './components/layout/app-shell';
 import { Toaster } from './components/ui/sonner';
 import { healthText, useHealth } from './health';
 import { HomeIcon } from './lib/icons';
+import { createQueryClient } from './lib/query';
 import { NotificationsCard } from './notifications-card';
 import { AccountActions, SignInGate } from './sign-in';
 import { TodayCards } from './today-cards';
@@ -17,7 +18,7 @@ const pages = { overview: '/' } as const;
 // Main menu (LNB) items, in display order.
 const nav: NavItem[] = [{ to: pages.overview, label: 'Overview', icon: HomeIcon }];
 
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 
 function Overview() {
   const health = useHealth();
