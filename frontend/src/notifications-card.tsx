@@ -5,15 +5,10 @@ import { BusyButton } from './components/busy-button/busy-button';
 import { LoadFailed, LoadingRegion } from './components/load-state/load-state';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
+import { requestJson } from './lib/api';
+import { plural } from './lib/format';
 import { errorText, useNotice } from './lib/use-notice';
-import {
-  disablePush,
-  enablePush,
-  pushConfig,
-  pushSubscribed,
-  pushSupported,
-  sendTestPush,
-} from './lib/web-push';
+import { disablePush, enablePush, pushConfig, pushSubscribed, pushSupported } from './lib/web-push';
 import { RefreshFailed } from './refresh-failed';
 
 // #8 Turn the weekly review notification on or off for this device (project-standards#1316). The shared module
@@ -21,6 +16,9 @@ import { RefreshFailed } from './refresh-failed';
 // be on the home screen before the browser offers notifications.
 
 type State = { enabled: boolean; publicKey: string | null; subscribed: boolean };
+
+/** How many devices the server reached. A send that failed is counted, not answered as an error (#50). */
+type TestResult = { sent: number; removed: number; failed: number };
 
 async function loadState(): Promise<State> {
   const config = await pushConfig();
@@ -67,8 +65,17 @@ export function NotificationsCard({ title = 'Notifications' }: { title?: string 
     });
   const test = () =>
     run(async () => {
-      await sendTestPush();
-      status('A test notification was sent.');
+      const { sent, removed, failed } = await requestJson<TestResult>('/api/push/test', {
+        method: 'POST',
+      });
+      const missed = removed + failed;
+      if (sent === 0)
+        error('The test notification could not be delivered. Turn notifications off and on again.');
+      else if (missed > 0)
+        error(
+          `Sent to ${plural(sent, 'device')}, but ${plural(missed, 'device')} could not be reached. If this one got nothing, turn notifications off and on again.`,
+        );
+      else status('A test notification was sent.');
     });
 
   const state = query.data;
