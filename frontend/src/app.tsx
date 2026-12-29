@@ -1,8 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { ListChecks as RulesIcon } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
 import { CaptureCard } from './capture-card';
 import { AppShell, type NavItem } from './components/layout/app-shell';
+import { LoadingRegion } from './components/load-state/load-state';
 import { Toaster } from './components/ui/sonner';
 import { healthText, useHealth } from './health';
 import { HomeIcon } from './lib/icons';
@@ -13,10 +16,18 @@ import { TodayCards } from './today-cards';
 import { WeeklyReviewCard } from './weekly-review';
 
 // Every page URL lives here (docs/directory-rules.md in the central repository).
-const pages = { overview: '/' } as const;
+const pages = { overview: '/', rules: '/rules' } as const;
+
+// Loaded on first visit: the form checks bring Zod, which the Overview does not need.
+const RulesPage = lazy(() =>
+  import('./rules/rules-page').then((page) => ({ default: page.RulesPage })),
+);
 
 // Main menu (LNB) items, in display order.
-const nav: NavItem[] = [{ to: pages.overview, label: 'Overview', icon: HomeIcon }];
+const nav: NavItem[] = [
+  { to: pages.overview, label: 'Overview', icon: HomeIcon },
+  { to: pages.rules, label: 'Rules', icon: RulesIcon },
+];
 
 const queryClient = createQueryClient();
 
@@ -47,9 +58,12 @@ export function App() {
       <BrowserRouter>
         <SignInGate>
           <AppShell appName="Home" nav={nav} actions={<AccountActions />}>
-            <Routes>
-              <Route path={pages.overview} element={<Overview />} />
-            </Routes>
+            <Suspense fallback={<LoadingRegion label="Loading the page" />}>
+              <Routes>
+                <Route path={pages.overview} element={<Overview />} />
+                <Route path={pages.rules} element={<RulesPage />} />
+              </Routes>
+            </Suspense>
           </AppShell>
         </SignInGate>
         <Toaster />

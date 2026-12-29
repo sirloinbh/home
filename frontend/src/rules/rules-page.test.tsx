@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import type { RuleInput, SavedRule } from '../../../shared/contract';
 import { createQueryClient } from '../lib/query';
 import { readRule, ruleKinds, ruleText, startRule, toValues } from './rule-fields';
-import RulesPage from './rules-page';
+import { RulesPage } from './rules-page';
 
 const workout: SavedRule = {
   id: 1,
@@ -26,8 +26,7 @@ function serve(rules: SavedRule[], fail?: { status: number; body: unknown }) {
     vi.fn((path: string, init: RequestInit) => {
       const method = init.method ?? 'GET';
       if (method === 'GET') return json(200, list);
-      const body =
-        typeof init.body === 'string' ? (JSON.parse(init.body) as RuleInput) : undefined;
+      const body = typeof init.body === 'string' ? (JSON.parse(init.body) as RuleInput) : undefined;
       writes.push({ method, path, ...(body ? { body } : {}) });
       if (fail) return json(fail.status, fail.body);
       const id = Number(path.split('/').at(-1));
@@ -59,7 +58,11 @@ test('each kind starts with values the API accepts, and reads as a sentence', ()
   }
   const values = toValues(startRule('daily_target'));
   expect(
-    readRule('daily_target', { ...values, minutes: '', maxBlocks: 'x' }, { priority: 1, enabled: true }),
+    readRule(
+      'daily_target',
+      { ...values, minutes: '', maxBlocks: 'x' },
+      { priority: 1, enabled: true },
+    ),
   ).toEqual({
     errors: {
       minutes: 'Enter a whole number from 10 to 960',
@@ -123,7 +126,7 @@ test('a rule is turned off and removed', async () => {
   await waitFor(() => expect(screen.getByRole('switch')).not.toBeChecked());
   expect(writes[0]?.body?.enabled).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: /^Delete Workout/ }));
-  const dialog = await screen.findByRole('alertdialog');
+  const dialog = await screen.findByRole('dialog', { name: /^Delete the rule/ });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
   expect(await screen.findByText('No rules yet')).toBeInTheDocument();
   expect(writes[1]).toEqual({ method: 'DELETE', path: '/api/rules/1' });

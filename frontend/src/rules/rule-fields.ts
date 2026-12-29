@@ -66,7 +66,11 @@ export const ruleFields: Record<RuleKind, readonly Field[]> = {
     { name: 'quietFrom', label: 'Quiet hours from', type: 'time' },
     { name: 'quietTo', label: 'Quiet hours to', type: 'time' },
     { name: 'gapMinutes', label: 'Minutes between blocks', type: 'number' },
-    { name: 'maxMinutesPerWorkday', label: 'Planned minutes on a working day at most', type: 'number' },
+    {
+      name: 'maxMinutesPerWorkday',
+      label: 'Planned minutes on a working day at most',
+      type: 'number',
+    },
   ],
 };
 
@@ -144,7 +148,10 @@ export function fieldMessages(
 ) {
   const errors: Record<string, string> = {};
   for (const { path, message } of issues) {
-    const name = (typeof path === 'string' ? path : path.map(String).join('.')).replace(/^rule\./, '');
+    const name = (typeof path === 'string' ? path : path.map(String).join('.')).replace(
+      /^rule\./,
+      '',
+    );
     errors[name] ??= message;
   }
   return errors;

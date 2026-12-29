@@ -20,7 +20,7 @@ import { RULES_KEY, RULES_PATH } from './rules-data';
 // #33 The rules the planner follows: targets, project time, event preparation and limits. A rule can be turned off
 // without losing it.
 
-export default function RulesPage() {
+export function RulesPage() {
   const query = useApiQuery<SavedRule[]>(RULES_KEY, RULES_PATH);
   // 'new', the rule being changed, or null while the form is closed.
   const [editing, setEditing] = useState<SavedRule | 'new' | null>(null);
