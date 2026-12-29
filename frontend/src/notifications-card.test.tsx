@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { NotificationsCard } from './notifications-card';
@@ -89,4 +89,18 @@ test('a failed check offers a retry', async () => {
   expect(await screen.findByText('Could not check notifications.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByRole('button', { name: 'Turn on notifications' })).toBeInTheDocument();
+});
+
+test('a failed refresh keeps the buttons and adds a note', async () => {
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <NotificationsCard />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole('button', { name: 'Turn on notifications' });
+  push.pushConfig.mockRejectedValueOnce(new Error('Request failed (500)'));
+  await act(() => client.refetchQueries({ queryKey: ['push-state'] }));
+  expect(await screen.findByText(/Could not refresh/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Turn on notifications' })).toBeInTheDocument();
 });

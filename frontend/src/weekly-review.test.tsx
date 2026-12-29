@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { createQueryClient } from './lib/query';
 import { WeeklyReviewCard } from './weekly-review';
 import { fetchWeeklyReview, weekText } from './weekly-review-data';
 
@@ -22,7 +23,10 @@ const show = (origin: string | null = 'https://ai.daysofme.com') =>
     </QueryClientProvider>,
   );
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 test('weekText names the week in short dates', () => {
   expect(weekText(review)).toBe('Nov 30 – Dec 6');
@@ -78,4 +82,24 @@ test('without an AI service address (local, apex host) the card is not shown', (
   show(null);
   expect(screen.queryByRole('region', { name: 'Weekly review' })).toBeNull();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test('a loaded review is not asked for on every focus, and stays when a refresh fails', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const fetchMock = answer(200, { review });
+  vi.stubGlobal('fetch', fetchMock);
+  const client = createQueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <WeeklyReviewCard origin="https://ai.daysofme.com" />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Week of Nov 30 – Dec 6');
+  vi.setSystemTime(Date.now() + 10 * 60_000);
+  fireEvent(window, new Event('visibilitychange'));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  fetchMock.mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
+  await act(() => client.refetchQueries({ queryKey: ['weekly-review'] }));
+  expect(await screen.findByText(/Could not refresh/)).toBeInTheDocument();
+  expect(screen.getByText('Sleep a bit more')).toBeInTheDocument();
 });
