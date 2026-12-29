@@ -416,6 +416,43 @@
         }
       }
     },
+    "/api/notification-settings": {
+      "get": {
+        "summary": "List the settings of every notification kind of the signed-in user",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettingList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/push/config": {
       "get": {
         "summary": "Tell whether Web Push is set up and give the VAPID public key the browser subscribes with",
@@ -597,6 +634,100 @@
           }
         }
       }
+    },
+    "/api/notification-settings/{kind}": {
+      "put": {
+        "summary": "Change where and when one notification kind is sent",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "reminder",
+                "urgent",
+                "conflict",
+                "proposal",
+                "report"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationSettingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSetting"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -690,6 +821,56 @@
           "user"
         ],
         "additionalProperties": false
+      },
+      "NotificationSettingList": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "reminder",
+                "urgent",
+                "conflict",
+                "proposal",
+                "report"
+              ]
+            },
+            "channels": {
+              "maxItems": 4,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "web-push",
+                  "email",
+                  "telegram",
+                  "kakao"
+                ]
+              }
+            },
+            "leadMinutes": {
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 10080
+              }
+            },
+            "eveningBefore": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "channels",
+            "leadMinutes",
+            "eveningBefore"
+          ],
+          "additionalProperties": false
+        }
       },
       "RuleList": {
         "type": "array",
@@ -1477,6 +1658,88 @@
           "rule",
           "priority",
           "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "NotificationSettingInput": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "web-push",
+                "email",
+                "telegram",
+                "kakao"
+              ]
+            }
+          },
+          "leadMinutes": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 10080
+            }
+          },
+          "eveningBefore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channels",
+          "leadMinutes",
+          "eveningBefore"
+        ]
+      },
+      "NotificationSetting": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "reminder",
+              "urgent",
+              "conflict",
+              "proposal",
+              "report"
+            ]
+          },
+          "channels": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "web-push",
+                "email",
+                "telegram",
+                "kakao"
+              ]
+            }
+          },
+          "leadMinutes": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 10080
+            }
+          },
+          "eveningBefore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "channels",
+          "leadMinutes",
+          "eveningBefore"
         ],
         "additionalProperties": false
       }

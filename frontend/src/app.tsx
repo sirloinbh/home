@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { ListChecks as RulesIcon } from 'lucide-react';
+import { Bell as NotificationsIcon, ListChecks as RulesIcon } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
@@ -10,13 +10,14 @@ import { Toaster } from './components/ui/sonner';
 import { healthText, useHealth } from './health';
 import { HomeIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
+import { NotificationsPage } from './notifications/notifications-page';
 import { NotificationsCard } from './notifications-card';
 import { AccountActions, SignInGate } from './sign-in';
 import { TodayCards } from './today-cards';
 import { WeeklyReviewCard } from './weekly-review';
 
 // Every page URL lives here (docs/directory-rules.md in the central repository).
-const pages = { overview: '/', rules: '/rules' } as const;
+const pages = { overview: '/', rules: '/rules', notifications: '/notifications' } as const;
 
 // Loaded on first visit: the form checks bring Zod, which the Overview does not need.
 const RulesPage = lazy(() =>
@@ -27,6 +28,7 @@ const RulesPage = lazy(() =>
 const nav: NavItem[] = [
   { to: pages.overview, label: 'Overview', icon: HomeIcon },
   { to: pages.rules, label: 'Rules', icon: RulesIcon },
+  { to: pages.notifications, label: 'Notifications', icon: NotificationsIcon },
 ];
 
 const queryClient = createQueryClient();
@@ -62,6 +64,7 @@ export function App() {
               <Routes>
                 <Route path={pages.overview} element={<Overview />} />
                 <Route path={pages.rules} element={<RulesPage />} />
+                <Route path={pages.notifications} element={<NotificationsPage />} />
               </Routes>
             </Suspense>
           </AppShell>

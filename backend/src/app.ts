@@ -5,6 +5,7 @@ import { types } from 'pg';
 
 import { pushLog } from './review-push.js';
 import { registerHealthRoutes } from './routes/health.js';
+import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerRuleRoutes } from './routes/rules.js';
 import { createErrorHandler, notFound, requestLog } from './routes/shared.js';
 import { setInt8Parser } from './standard/db.js';
@@ -42,6 +43,7 @@ export function createApp(
   // Without the shared sign-in (local mode, 127.0.0.1 only, see server.ts) there is one stand-in user.
   const userOf = options.auth ? userIdOf : () => 'local';
   registerRuleRoutes(app, pool, userOf);
+  registerNotificationRoutes(app, pool, userOf);
   registerPushRoutes(app, {
     db: pool,
     vapid: options.push?.vapid,

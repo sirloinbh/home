@@ -3,7 +3,13 @@
 // writes docs/openapi.json; a test fails when it is out of date or when the table and the routes differ.
 import { z } from 'zod/v4';
 
-import { ruleInputSchema, savedRuleSchema } from './contract.js';
+import {
+  notificationKinds,
+  notificationSettingInputSchema,
+  notificationSettingSchema,
+  ruleInputSchema,
+  savedRuleSchema,
+} from './contract.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
 // What the routes send. `response: [name, schema]` below puts it in the document, and a test checks the real answers
@@ -57,6 +63,18 @@ export const operations: Record<string, Operation> = {
   'DELETE /api/rules/:id': {
     summary: 'Remove a planning rule',
     status: [204, 400, 404],
+  },
+  'GET /api/notification-settings': {
+    summary: 'List the settings of every notification kind of the signed-in user',
+    response: ['NotificationSettingList', z.array(notificationSettingSchema)],
+    status: [200],
+  },
+  'PUT /api/notification-settings/:kind': {
+    summary: 'Change where and when one notification kind is sent',
+    params: { kind: z.enum(notificationKinds) },
+    body: ['NotificationSettingInput', notificationSettingInputSchema],
+    response: ['NotificationSetting', notificationSettingSchema],
+    status: [200, 400, 404],
   },
   'GET /api/push/config': {
     summary:

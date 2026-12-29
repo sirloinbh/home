@@ -114,3 +114,27 @@ export type RuleInput = z.infer<typeof ruleInputSchema>;
 
 export const savedRuleSchema = z.object({ id: z.int(), ...ruleInputSchema.shape });
 export type SavedRule = z.infer<typeof savedRuleSchema>;
+
+// #37 Notifications (project-standards docs/personal-assistant.md, section 7): settings per kind.
+
+export const notificationKinds = ['reminder', 'urgent', 'conflict', 'proposal', 'report'] as const;
+export type NotificationKind = (typeof notificationKinds)[number];
+/** Every channel a setting can name. Which ones can send is up to the server; Web Push is the first. */
+const notificationChannels = ['web-push', 'email', 'telegram', 'kakao'] as const;
+export type NotificationChannel = (typeof notificationChannels)[number];
+
+export const notificationSettingInputSchema = z.object({
+  /** Where this kind is sent. Empty: nowhere. */
+  channels: z.array(z.enum(notificationChannels)).max(notificationChannels.length),
+  /** How long before an event, in minutes, at most 5 times. Used by `reminder` and `urgent`. */
+  leadMinutes: z.array(int(5, 10_080)).max(5, 'Choose at most 5 times'),
+  /** Also at 21:00 the evening before. Used by `reminder`. */
+  eveningBefore: z.boolean(),
+});
+export type NotificationSettingInput = z.infer<typeof notificationSettingInputSchema>;
+
+export const notificationSettingSchema = z.object({
+  kind: z.enum(notificationKinds),
+  ...notificationSettingInputSchema.shape,
+});
+export type NotificationSetting = z.infer<typeof notificationSettingSchema>;

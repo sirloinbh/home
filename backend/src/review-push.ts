@@ -1,30 +1,26 @@
 import * as webpush from 'web-push';
 import { z } from 'zod';
 
+import type { Notification } from './notifier.js';
 import { HttpError } from './standard/http.js';
 import { type JobLog, type JobQueue, logJob, NonRetryable } from './standard/jobs.js';
 import {
   createSender,
-  type PushDb,
-  type PushMessage,
   type SendPush,
-  type SendResult,
-  sendToUser,
   type VapidConfig,
   vapidFromEnv,
 } from './standard/web-push.js';
 
 // #8 Push the weekly review (project-standards#1316). shared-ai writes one review per week (Sunday 20:00 Asia/Seoul);
-// this job asks shared-ai for the latest one with the app's service token (`POST /api/service/weekly-review`) and
-// pushes it once to every subscribed device. A review counts as pushed only when at least one device received it, so the
-// next run tries again for reviews written in the last 3 days. No subscribed device is normal (notifications are
-// opt-in per device) and ends the run quietly (#47); only a failed send is an error.
+// this job asks shared-ai for the latest one with the app's service token (`POST /api/service/weekly-review`) and hands
+// it to the notifier (#37), which sends it once per channel. While no channel has sent it (no subscribed device, a
+// failed send, the kind turned off) the next run asks again, for reviews written in the last 3 days.
 
 export type Review = { weekStart: string; weekEnd: string; body: string; createdAt: string };
 export type ReviewReader = { latest(): Promise<Review | null> };
 
-/** The push for a review: how many devices received it, were gone, or failed. */
-export type NotifyReview = (review: Review) => Promise<SendResult>;
+/** Hands a review to the notifier: the channels it was queued on, empty when each one sent it or none is on. */
+export type NotifyReview = (notification: Notification) => Promise<readonly string[]>;
 
 /** Every 30 minutes: cheap (one request), and a review written late or a retry is caught within the hour. */
 export const DEFAULT_REVIEW_PUSH_CRON = '*/30 * * * *';
@@ -68,28 +64,21 @@ export function createReviewReader(options: {
 
 type Db = { query<R>(text: string, values?: unknown[]): Promise<{ rows: R[] }> };
 
-/** Plain text of the first lines of the review, for the notification body. */
-export function reviewMessage(review: Review): PushMessage {
+/** The review as a notification: the first lines as plain text. */
+export function reviewNotification(review: Review): Notification {
   const text = review.body
     .replace(/[*_`#>]/g, '')
     .replace(/^\s*[-•]\s+/gm, '')
     .replace(/\s+/g, ' ')
     .trim();
   return {
+    kind: 'report',
+    ref: 'weekly-review',
+    slot: review.weekStart,
     title: 'Your weekly review is ready',
     body: text.length > 120 ? `${text.slice(0, 119)}…` : text,
     url: '/',
-    tag: 'weekly-review',
   };
-}
-
-export function reviewNotifier(
-  db: PushDb,
-  ownerUserId: string,
-  send: SendPush,
-  log?: (message: string) => void,
-): NotifyReview {
-  return (review) => sendToUser(db, ownerUserId, send, reviewMessage(review), { log });
 }
 
 /**
@@ -121,13 +110,13 @@ export const pushLog = (message: string) =>
   logJob({ level: 'error', event: 'push_failed', message });
 
 export type ReviewPushResult =
-  | { pushed: true; weekStart: string }
+  | { queued: true; weekStart: string }
   | {
-      pushed: false;
-      reason: 'no review' | 'too old' | 'already pushed' | 'no push channel' | 'no device';
+      queued: false;
+      reason: 'no review' | 'too old' | 'already pushed' | 'no push channel' | 'nothing to send';
     };
 
-/** One run: pushes the latest review if it is recent and not pushed yet. Safe to run twice (the marker is the week). */
+/** One run: queues the latest review if it is recent. Safe to run twice (the notifier sends one week once). */
 export async function runReviewPush(
   db: Db,
   reader: ReviewReader | undefined,
@@ -137,33 +126,21 @@ export async function runReviewPush(
 ): Promise<ReviewPushResult> {
   if (!reader || !notify) {
     log({ event: 'review_push_skipped', reason: 'no push channel' });
-    return { pushed: false, reason: 'no push channel' };
+    return { queued: false, reason: 'no push channel' };
   }
   const review = await reader.latest();
-  if (!review) return { pushed: false, reason: 'no review' };
+  if (!review) return { queued: false, reason: 'no review' };
   // An unreadable date gives NaN, which would pass an age comparison: treat it as too old.
   const age = now().getTime() - Date.parse(review.createdAt);
-  if (!(age <= MAX_REVIEW_AGE_MS)) return { pushed: false, reason: 'too old' };
+  if (!(age <= MAX_REVIEW_AGE_MS)) return { queued: false, reason: 'too old' };
+  // Weeks pushed before the notifier are marked here; newer ones are in notification_log.
   const done = await db.query('SELECT 1 FROM review_pushes WHERE week_start = $1', [
     review.weekStart,
   ]);
-  if (done.rows.length > 0) return { pushed: false, reason: 'already pushed' };
-  const { sent, failed } = await notify(review);
-  if (sent === 0 && failed > 0) {
-    log({ level: 'error', event: 'review_push_failed', weekStart: review.weekStart });
-    // A failed push throws so the job retries with backoff; the next cron run tries again too.
-    throw new Error('The weekly review push was not delivered');
-  }
-  if (sent === 0) {
-    // Not marked: a device that subscribes in the next days still gets this review.
-    log({ level: 'info', event: 'review_push_skipped', reason: 'no device' });
-    return { pushed: false, reason: 'no device' };
-  }
-  await db.query(
-    'INSERT INTO review_pushes (week_start) VALUES ($1) ON CONFLICT (week_start) DO NOTHING',
-    [review.weekStart],
-  );
-  return { pushed: true, weekStart: review.weekStart };
+  if (done.rows.length > 0) return { queued: false, reason: 'already pushed' };
+  const channels = await notify(reviewNotification(review));
+  if (channels.length === 0) return { queued: false, reason: 'nothing to send' };
+  return { queued: true, weekStart: review.weekStart };
 }
 
 export function reviewPushQueue(
