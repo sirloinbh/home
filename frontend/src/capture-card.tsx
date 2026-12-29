@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 
 import {
@@ -42,6 +43,7 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
   const [results, setResults] = useState<Recorded[] | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const { notice, status, error, clear } = useNotice();
+  const client = useQueryClient();
   if (resolved === null) return null;
 
   const reset = () => {
@@ -71,6 +73,13 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
     }
   };
 
+  // The Today cards summarise the apps that just got a record (#56). A read still on its way may be from before the
+  // record, so it is cancelled first.
+  const refreshToday = async () => {
+    await client.cancelQueries({ queryKey: ['today'] });
+    await client.invalidateQueries({ queryKey: ['today'] });
+  };
+
   const confirm = async () => {
     if (!proposed || busy) return;
     const approve = proposed.proposals.filter((p) => !skipped.has(p.id)).map((p) => p.id);
@@ -86,6 +95,7 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
           proposal: proposed.proposals.find((p) => p.id === result.id),
         })),
       );
+      if (answer.results.some((r) => r.ok)) void refreshToday();
       setProposed(undefined);
       // Text typed while the records were being written is kept, and so is a sentence that was not fully recorded.
       if (allOk) setText((current) => (current.trim() === submitted ? '' : current));
