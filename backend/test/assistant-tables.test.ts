@@ -1,17 +1,10 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import test from 'node:test';
 
-import { Client, Pool } from 'pg';
-
 import { crossUserProblems, type UserDataClient } from '../src/standard/user-data.js';
+import { migrationSql, scratchDb, withoutDb } from './scratch-db.js';
 
-const sql = readFileSync(
-  join(import.meta.dirname, '../../database/migrations/005_assistant.sql'),
-  'utf8',
-);
+const sql = migrationSql('005_assistant.sql');
 
 /** One valid row per table: the columns besides user_id, and their values as SQL. */
 const rows: Record<string, [columns: string, values: string]> = {
@@ -36,30 +29,8 @@ const insert = (table: string) => async (db: UserDataClient, userId: string) => 
   return result.rows[0]?.['id'];
 };
 
-test('the assistant tables', { skip: !process.env['TEST_DATABASE_URL'] }, async (t) => {
-  const suffix = `${process.pid}_${randomBytes(4).toString('hex')}`;
-  const name = `assistant_test_${suffix}`;
-  const role = `assistant_role_${suffix}`;
-  const url = new URL(process.env['TEST_DATABASE_URL'] ?? '');
-  url.pathname = '/postgres';
-  const admin = new Client({ connectionString: url.toString() });
-  await admin.connect();
-  await admin.query(`CREATE DATABASE ${name}`);
-  url.pathname = `/${name}`;
-  const owner = new Client({ connectionString: url.toString() });
-  await owner.connect();
-  // Row-level security never applies to a superuser, so the checks run as a plain login role.
-  await owner.query(`CREATE ROLE ${role} LOGIN PASSWORD 'pw' NOSUPERUSER NOBYPASSRLS`);
-  url.username = role;
-  url.password = 'pw';
-  const pool = new Pool({ connectionString: url.toString() });
-  t.after(async () => {
-    await pool.end();
-    await owner.end();
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    await admin.query(`DROP ROLE IF EXISTS ${role}`);
-    await admin.end();
-  });
+test('the assistant tables', withoutDb, async (t) => {
+  const { owner, pool, grant } = await scratchDb(t);
 
   await t.test('the migration runs twice', async () => {
     await owner.query(sql);
@@ -72,7 +43,7 @@ test('the assistant tables', { skip: !process.env['TEST_DATABASE_URL'] }, async 
       found.rows.map((row) => row.relname),
       Object.keys(rows).sort(),
     );
-    await owner.query(`GRANT ALL ON ALL TABLES IN SCHEMA public TO ${role}`);
+    await grant();
   });
 
   for (const table of Object.keys(rows)) {

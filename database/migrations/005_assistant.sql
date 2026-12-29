@@ -4,13 +4,13 @@
 SET TIME ZONE 'Asia/Seoul';
 
 -- What the planner follows: weekly and daily targets, project time, event preparation, limits. `config` holds the
--- fields of the kind; the API checks them. One set of limits per user.
+-- fields of the kind; the API checks them. priority: 0 low, 1 normal, 2 high. One set of limits per user.
 CREATE TABLE IF NOT EXISTS assistant_rules (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id text NOT NULL,
   kind text NOT NULL CHECK (kind IN ('weekly_target', 'daily_target', 'project_time', 'event_preparation', 'limits')),
   config jsonb NOT NULL CHECK (jsonb_typeof(config) = 'object'),
-  priority integer NOT NULL DEFAULT 0,
+  priority integer NOT NULL DEFAULT 1 CHECK (priority BETWEEN 0 AND 2),
   enabled boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
