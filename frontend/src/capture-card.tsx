@@ -47,10 +47,10 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
   const client = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLUListElement>(null);
-  // The Record button is gone once the results are there, so focus goes to them (#59), unless the next sentence is
-  // already being typed.
+  // The Record button is gone once the results are there. If it had the focus, that fell to the page: move it to the
+  // results (#59). Focus that is in a field stays there.
   useEffect(() => {
-    if (results && document.activeElement !== inputRef.current) resultsRef.current?.focus();
+    if (results && document.activeElement === document.body) resultsRef.current?.focus();
   }, [results]);
   if (resolved === null) return null;
 
