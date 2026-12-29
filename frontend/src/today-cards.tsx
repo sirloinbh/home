@@ -1,22 +1,32 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 
+import type { Insight } from '../../shared/contract';
 import { LoadFailed, LoadingRegion } from './components/load-state/load-state';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { aiOrigin } from './lib/ai-chat';
 import { ROOT_DOMAIN } from './lib/auth-config';
 import { RefreshFailed } from './refresh-failed';
+import { insightPath, useLatestInsights } from './reports/reports-data';
 import { appLabel, appLink, fetchToday, type TodayCard } from './today-data';
 
 // #1312 Today across the apps: one card per app with its headline and figures, and a link that opens the app.
-// An app with nothing recorded says so and the link reads "Add"; an app that did not answer shows that, not a blank.
+// Under it a link to the latest insight about the app (#36). An app with nothing recorded says so and the link reads "Add"; an app that did not answer shows that, not a blank.
 
-function AppCard({ card }: { card: TodayCard }) {
+function AppCard({ card, insight }: { card: TodayCard; insight: Insight | undefined }) {
   const label = appLabel(card.app);
+  const insightLink = insight ? (
+    <Link className="self-start text-body-sm underline" to={insightPath(insight)}>
+      Insight: {insight.title}
+      <span className="sr-only"> {label}</span>
+    </Link>
+  ) : null;
   if ('error' in card) {
     return (
-      <li className="rounded-md border border-border p-3" data-app={card.app}>
+      <li className="flex flex-col gap-1 rounded-md border border-border p-3" data-app={card.app}>
         <p className="font-medium">{label}</p>
         <p className="text-body-sm text-muted-foreground">Could not load: {card.error}</p>
+        {insightLink}
       </li>
     );
   }
@@ -44,6 +54,7 @@ function AppCard({ card }: { card: TodayCard }) {
           <span className="sr-only"> {label}</span>
         </a>
       ) : null}
+      {insightLink}
     </li>
   );
 }
@@ -58,6 +69,8 @@ export function TodayCards({ origin }: { origin?: string | null }) {
     // One request fans out to every app, so a failure is not retried on its own: loaded cards stay, with a retry (#58).
     retry: false,
   });
+  // The cards stand without it, so a failure is not shown here; the Reports screen says so.
+  const insights = useLatestInsights(resolved !== null).data;
   if (resolved === null) return null;
   return (
     <Card aria-labelledby="today-title" role="region">
@@ -83,7 +96,11 @@ export function TodayCards({ origin }: { origin?: string | null }) {
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2">
                 {query.data.map((card) => (
-                  <AppCard key={card.app} card={card} />
+                  <AppCard
+                    key={card.app}
+                    card={card}
+                    insight={insights?.find(({ app }) => app === card.app)}
+                  />
                 ))}
               </ul>
             )}

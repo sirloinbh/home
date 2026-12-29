@@ -1,5 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Bell as NotificationsIcon, ListChecks as RulesIcon } from 'lucide-react';
+import {
+  Bell as NotificationsIcon,
+  FileText as ReportsIcon,
+  ListChecks as RulesIcon,
+} from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
@@ -12,6 +16,7 @@ import { CalendarIcon, HomeIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
 import { NotificationsPage } from './notifications/notifications-page';
 import { NotificationsCard } from './notifications-card';
+import { ReportsPage } from './reports/reports-page';
 import { SchedulePage } from './schedule/schedule-page';
 import { AccountActions, SignInGate } from './sign-in';
 import { TodayCards } from './today-cards';
@@ -21,6 +26,7 @@ import { WeeklyReviewCard } from './weekly-review';
 const pages = {
   overview: '/',
   schedule: '/schedule',
+  reports: '/reports',
   rules: '/rules',
   notifications: '/notifications',
 } as const;
@@ -34,6 +40,7 @@ const RulesPage = lazy(() =>
 const nav: NavItem[] = [
   { to: pages.overview, label: 'Overview', icon: HomeIcon },
   { to: pages.schedule, label: 'Schedule', icon: CalendarIcon },
+  { to: pages.reports, label: 'Reports', icon: ReportsIcon },
   { to: pages.rules, label: 'Rules', icon: RulesIcon },
   { to: pages.notifications, label: 'Notifications', icon: NotificationsIcon },
 ];
@@ -71,6 +78,7 @@ export function App() {
               <Routes>
                 <Route path={pages.overview} element={<Overview />} />
                 <Route path={pages.schedule} element={<SchedulePage />} />
+                <Route path={pages.reports} element={<ReportsPage />} />
                 <Route path={pages.rules} element={<RulesPage />} />
                 <Route path={pages.notifications} element={<NotificationsPage />} />
               </Routes>

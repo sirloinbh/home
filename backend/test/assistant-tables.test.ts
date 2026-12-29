@@ -4,7 +4,7 @@ import test from 'node:test';
 import { crossUserProblems, type UserDataClient } from '../src/standard/user-data.js';
 import { migrationSql, scratchDb, withoutDb } from './scratch-db.js';
 
-const sql = migrationSql('005_assistant.sql');
+const sql = migrationSql('005_assistant.sql') + migrationSql('006_app_insights.sql');
 
 /** One valid row per table: the columns besides user_id, and their values as SQL. */
 const rows: Record<string, [columns: string, values: string]> = {
@@ -15,6 +15,10 @@ const rows: Record<string, [columns: string, values: string]> = {
     `'study-log', '2026-12-29', '2027-01-11', '[]'`,
   ],
   reports: ['period, start_date, end_date, data', `'day', '2026-12-29', '2026-12-29', '{}'`],
+  app_insights: [
+    'job, app, period, start_date, end_date, title, body, written_at',
+    `'study-log-daily', 'study-log', 'day', '2026-12-29', '2026-12-29', 'Quiz', 'Text', now()`,
+  ],
   notification_settings: ['kind, channels', `'reminder', '{web-push}'`],
   notification_channels: ['channel', `'web-push'`],
   notification_log: ['dedupe_key, kind, channel', `'reminder:1:30', 'reminder', 'web-push'`],
