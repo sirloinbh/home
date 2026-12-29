@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type { AddressInfo } from 'node:net';
+import { createServer } from 'node:http';
 import test from 'node:test';
 
 import type express from 'express';
@@ -8,6 +8,7 @@ import { createApp } from '../src/app.js';
 import { type RuleInput, ruleInputSchema, type SavedRule } from '../src/contract.js';
 import { operations } from '../src/openapi.js';
 import { migrationSql, scratchDb, withoutDb } from './scratch-db.js';
+import { listenLocally } from './standard/api.js';
 import { expectResponse } from './standard/response.js';
 
 const input = (rule: RuleInput['rule']): RuleInput => ({ rule, priority: 1, enabled: true });
@@ -80,9 +81,9 @@ test('the rule routes', withoutDb, async (t) => {
     (req as { user?: unknown }).user = { id: req.get('x-test-user') };
     next();
   };
-  const server = createApp(pool, { auth }).listen(0);
+  const server = createServer(createApp(pool, { auth }));
+  const port = await listenLocally(server);
   t.after(async () => void server.close());
-  const { port } = server.address() as AddressInfo;
   const call = async (user: string, method: string, path: string, body?: unknown) => {
     const res = await fetch(`http://127.0.0.1:${port}${path}`, {
       method,
