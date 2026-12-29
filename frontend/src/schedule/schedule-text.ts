@@ -28,9 +28,9 @@ export const kindLabels: Record<ScheduleKind, string> = {
   other: 'Other',
 };
 
-/** The items by day, in the order they came. Days without a plan are left out. */
-export function byDay(items: PlannedItem[]): [day: string, items: PlannedItem[]][] {
-  const days = new Map<string, PlannedItem[]>();
+/** The entries by day, in the order they came. Days without one are left out. */
+export function byDay<T extends { start: string }>(items: T[]): [day: string, items: T[]][] {
+  const days = new Map<string, T[]>();
   for (const item of items) {
     const day = item.start.slice(0, 10);
     days.set(day, [...(days.get(day) ?? []), item]);
@@ -45,7 +45,7 @@ export function dayTitle(day: string, today: string) {
 }
 
 /** `start` always carries the Seoul offset, so its own clock time is the Seoul time. */
-export function timeText({ start, fixed }: PlannedItem) {
+export function timeText({ start, fixed }: Pick<PlannedItem, 'start' | 'fixed'>) {
   if (start.length > 10) return start.slice(11, 16);
   return fixed ? 'All day' : 'Any time';
 }

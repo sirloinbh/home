@@ -210,3 +210,50 @@ export const scheduleSchema = z.object({
 });
 export type Schedule = z.infer<typeof scheduleSchema>;
 export type ScheduleApp = Schedule['apps'][number]['app'];
+
+// #34 The plan: blocks that home proposes for flexible work, and what it cannot solve.
+
+/** The kinds of the plans, and work that only home knows. */
+export const blockKinds = [...scheduleKinds, 'project', 'preparation'] as const;
+export type BlockKind = (typeof blockKinds)[number];
+
+export const planBlockSchema = z.object({
+  id: z.int(),
+  kind: z.enum(blockKinds),
+  title: z.string(),
+  start: z.iso.datetime(),
+  minutes: z.int(),
+  /** The plan of an app that the block gives a time to, or (kind `preparation`) that it prepares for. */
+  app: z.enum(scheduleApps).nullable(),
+  itemId: z.string().nullable(),
+  status: z.enum(['proposed', 'confirmed']),
+});
+export type PlanBlock = z.infer<typeof planBlockSchema>;
+
+export const planConflictSchema = z.discriminatedUnion('kind', [
+  /** Two things that cannot move are at the same time. */
+  z.object({
+    kind: z.literal('overlap'),
+    day: z.iso.date(),
+    titles: z.tuple([z.string(), z.string()]),
+  }),
+  /** `missing` minutes found no free time; `day` is the last day they could be on. */
+  z.object({ kind: z.literal('no_room'), day: z.iso.date(), title: z.string(), missing: z.int() }),
+]);
+export type PlanConflict = z.infer<typeof planConflictSchema>;
+
+export const planSchema = z.object({
+  /** False: an app did not answer (or none is connected), so the proposals are the ones of the last run. */
+  current: z.boolean(),
+  /** From today on. */
+  blocks: z.array(planBlockSchema),
+  conflicts: z.array(planConflictSchema),
+});
+export type Plan = z.infer<typeof planSchema>;
+
+/** The answer to proposals. A confirmed block can still be declined. */
+export const planAnswerSchema = z.object({
+  ids: z.array(z.int().positive()).min(1).max(200),
+  status: z.enum(['confirmed', 'declined']),
+});
+export type PlanAnswer = z.infer<typeof planAnswerSchema>;

@@ -1,8 +1,8 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import type { Schedule } from '../../../shared/contract';
+import type { Plan, PlanBlock, Schedule } from '../../../shared/contract';
 import { createQueryClient } from '../lib/query';
 import { SchedulePage } from './schedule-page';
 import { scheduleRange } from './schedule-text';
@@ -50,10 +50,13 @@ const schedule: Schedule = {
   apps: [fresh('workout-memo'), fresh('study-log'), fresh('job-hunt')],
 };
 
-const serve = (status: number, body: unknown) => {
-  const fetchMock = vi.fn((_path: string) =>
-    Promise.resolve(new Response(JSON.stringify(body), { status })),
-  );
+const noPlan: Plan = { current: true, blocks: [], conflicts: [] };
+const serve = (status: number, body: unknown, plan: () => Plan = () => noPlan, changed = 1) => {
+  const fetchMock = vi.fn((path: string, _init?: RequestInit) => {
+    if (path === '/api/plan') return Promise.resolve(Response.json(plan()));
+    if (path === '/api/plan/answer') return Promise.resolve(Response.json({ changed }));
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
+  });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 };
@@ -85,7 +88,9 @@ test('the plans of the apps are listed by day, with time, kind, length and a lin
   const fetchMock = serve(200, schedule);
   show();
   const today = await screen.findByRole('region', { name: 'Today, Tue, Dec 29, 2026' });
-  expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/schedule?from=2026-12-29&to=2027-01-11');
+  expect(fetchMock.mock.calls.map(([path]) => path)).toContain(
+    '/api/schedule?from=2026-12-29&to=2027-01-11',
+  );
   expect(today).toHaveTextContent('Any time');
   expect(today).toHaveTextContent('Done');
   expect(within(today).getByRole('link', { name: 'Push day' })).toHaveAttribute(
@@ -137,4 +142,101 @@ test('a failed load offers a retry', async () => {
   show();
   expect(await screen.findByText('Ask for at most 62 days')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+});
+
+const block = (change: Partial<PlanBlock>): PlanBlock => ({
+  id: 1,
+  kind: 'study',
+  title: 'SQL book',
+  start: '2026-12-30T11:00:00.000Z',
+  minutes: 90,
+  app: 'study-log',
+  itemId: 'schedule-item-7',
+  status: 'proposed',
+  ...change,
+});
+const preparation = block({
+  id: 2,
+  kind: 'preparation',
+  title: 'Prepare: Acme interview',
+  start: '2026-12-30T00:00:00.000Z',
+  minutes: 60,
+  app: 'job-hunt',
+  itemId: 'event-1',
+});
+const answers = (fetchMock: ReturnType<typeof serve>) =>
+  fetchMock.mock.calls
+    .filter(([path]) => path === '/api/plan/answer')
+    .map(([, init]) => JSON.parse(init?.body as string) as unknown);
+
+test('proposals are confirmed one by one or all at once, and then have their time in the day', async () => {
+  let blocks = [preparation, block({})];
+  const fetchMock = serve(200, schedule, () => ({ ...noPlan, blocks }));
+  show();
+  const proposals = await screen.findByRole('region', { name: 'Proposals' });
+  expect(proposals).toHaveTextContent('Wed, Dec 30, 2026, 20:00 · 1h 30m');
+  blocks = [preparation, block({ status: 'confirmed' })];
+  fireEvent.click(
+    within(proposals).getByRole('button', { name: 'Confirm SQL book, Wed, Dec 30, 2026, 20:00' }),
+  );
+  expect(await screen.findByText('Confirmed.')).toBeInTheDocument();
+  expect(answers(fetchMock)).toEqual([{ ids: [1], status: 'confirmed' }]);
+  expect(screen.getByRole('heading', { name: 'Schedule', level: 1 })).toHaveFocus();
+  const day = screen.getByRole('region', { name: 'Tomorrow, Wed, Dec 30, 2026' });
+  const [interview, study] = within(day).getAllByRole('listitem');
+  expect(interview).toHaveTextContent('14:00');
+  expect(study).toHaveTextContent(/20:00.*SQL book.*Confirmed/);
+
+  blocks = [{ ...preparation, status: 'confirmed' }];
+  fireEvent.click(screen.getByRole('button', { name: 'Remove the planned time of SQL book' }));
+  expect(await screen.findByText('Removed from the plan.')).toBeInTheDocument();
+  expect(answers(fetchMock)[1]).toEqual({ ids: [1], status: 'declined' });
+  expect(screen.getByRole('heading', { name: 'Schedule', level: 1 })).toHaveFocus();
+  expect(within(day).getAllByRole('listitem')[1]).toHaveTextContent(
+    /09:00.*Prepare: Acme interview.*Preparation/,
+  );
+});
+
+test('a proposal that is gone when all are confirmed is said', async () => {
+  const fetchMock = serve(200, schedule, () => ({ ...noPlan, blocks: [preparation, block({})] }));
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm all' }));
+  expect(await screen.findByText(/The plan changed in the meantime/)).toBeInTheDocument();
+  expect(answers(fetchMock)).toEqual([{ ids: [2, 1], status: 'confirmed' }]);
+});
+
+test('conflicts, an old plan and a failed plan each say so', async () => {
+  serve(200, schedule, () => ({
+    current: false,
+    blocks: [preparation],
+    conflicts: [
+      { kind: 'overlap', day: '2026-12-30', titles: ['Acme interview', 'Exam'] },
+      { kind: 'no_room', day: '2027-01-03', title: 'Workout', missing: 120 },
+    ],
+  }));
+  const { unmount } = show();
+  const conflicts = await screen.findByRole('region', { name: 'Conflicts' });
+  expect(
+    within(conflicts)
+      .getAllByRole('listitem')
+      .map((line) => line.textContent),
+  ).toEqual([
+    'Acme interview and Exam are at the same time on Wed, Dec 30, 2026.',
+    'No room for 2h of “Workout” by Sun, Jan 3, 2027.',
+  ]);
+  expect(screen.getByText(/these are the proposals of the last plan/)).toBeInTheDocument();
+  unmount();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((path: string) =>
+      Promise.resolve(
+        path === '/api/plan'
+          ? Response.json({ error: 'No plan today' }, { status: 400 })
+          : Response.json(schedule),
+      ),
+    ),
+  );
+  show();
+  await waitFor(() => expect(screen.getByText('No plan today')).toBeInTheDocument());
+  expect(screen.getByRole('link', { name: 'Push day' })).toBeInTheDocument();
 });
