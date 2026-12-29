@@ -4,11 +4,15 @@
 import { z } from 'zod/v4';
 
 import {
+  insightQuerySchema,
+  insightSchema,
   notificationKinds,
   notificationSettingInputSchema,
   notificationSettingSchema,
   planAnswerSchema,
   planSchema,
+  reportQuerySchema,
+  reportSchema,
   ruleInputSchema,
   savedRuleSchema,
   scheduleRangeSchema,
@@ -97,6 +101,23 @@ export const operations: Record<string, Operation> = {
     body: ['PlanAnswer', planAnswerSchema],
     response: ['PlanAnswered', z.object({ changed: z.int() })],
     status: [200, 400],
+  },
+  'GET /api/reports': {
+    summary: 'List the newest reports of a period (a day, a week or a month), at most 31',
+    query: reportQuerySchema,
+    response: ['ReportList', z.array(reportSchema)],
+    status: [200, 400],
+  },
+  'GET /api/insights': {
+    summary: 'List the newest AI insights, of one app if it is named, at most 50',
+    query: insightQuerySchema,
+    response: ['InsightList', z.array(insightSchema)],
+    status: [200, 400],
+  },
+  'GET /api/insights/latest': {
+    summary: 'List the newest AI insight of each app',
+    response: ['LatestInsights', z.array(insightSchema)],
+    status: [200],
   },
   'GET /api/push/config': {
     summary:

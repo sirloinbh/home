@@ -6,6 +6,7 @@ import { createApp } from './app.js';
 import { createNotifier, webPushChannel } from './notifier.js';
 import { PLAN_QUEUE, planQueue } from './plan.js';
 import { ownerPush } from './push-owner.js';
+import { reportQueues } from './reports.js';
 import { createPush, createReviewReader, pushLog, reviewPushQueue } from './review-push.js';
 import { backgroundJobs, shutdownOnce } from './runtime.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
@@ -46,6 +47,13 @@ const service = process.env.AI_SERVICE_TOKEN
       token: process.env.AI_SERVICE_TOKEN,
     })
   : undefined;
+/** What the jobs need that work for the owner. Without the token or the owner's id they do nothing. */
+const ownerJobs = {
+  pool,
+  service,
+  ownerUserId: process.env.OWNER_USER_ID?.trim() || undefined,
+  notify: jobPush && notifier.notify,
+};
 /** After a rule change. The Schedule screen plans again as well, so a job that cannot be queued is only logged. */
 const replan = (userId: string) =>
   void running?.send(PLAN_QUEUE, { userId }, { key: userId }).catch((error: unknown) =>
@@ -75,12 +83,8 @@ void jobs.start(
           logJob,
           { cron: process.env.REVIEW_PUSH_CRON },
         ),
-        planQueue({
-          pool,
-          service,
-          ownerUserId: process.env.OWNER_USER_ID?.trim() || undefined,
-          notify: jobPush && notifier.notify,
-        }),
+        planQueue(ownerJobs),
+        ...reportQueues(ownerJobs),
         notifier.queue,
       ],
       { mode },

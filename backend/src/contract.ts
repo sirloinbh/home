@@ -257,3 +257,63 @@ export const planAnswerSchema = z.object({
   status: z.enum(['confirmed', 'declined']),
 });
 export type PlanAnswer = z.infer<typeof planAnswerSchema>;
+
+// #36 The reports, written by jobs, and the insights of shared-ai about one app.
+
+export const reportPeriods = ['day', 'week', 'month'] as const;
+export type ReportPeriod = (typeof reportPeriods)[number];
+
+const doneOf = { planned: z.int(), done: z.int() };
+const dates = { from: z.iso.date(), to: z.iso.date() };
+
+export const reportDataSchema = z.object({
+  /** What was planned in the apps and what was done: yesterday, the week or the month. */
+  past: z.object({
+    ...dates,
+    kinds: z.array(z.object({ kind: z.enum(scheduleKinds), ...doneOf })),
+    apps: z.array(z.object({ app: z.enum(scheduleApps), ...doneOf })),
+    /** The days of a week, or the weeks of a month. Empty for a day. */
+    parts: z.array(z.object({ ...dates, ...doneOf })),
+    /** Confirmed time in home's own plan. */
+    blocks: z.object({ count: z.int(), minutes: z.int() }),
+  }),
+  /** Today, or the next week. Not in the report of a month. */
+  ahead: z
+    .object({
+      ...dates,
+      plans: z.array(z.object({ start: z.string(), kind: z.enum(blockKinds), title: z.string() })),
+      conflicts: z.array(planConflictSchema),
+    })
+    .nullable(),
+  /** One line per app about today, in the report of a day. */
+  headlines: z.array(z.object({ app: z.string(), headline: z.string() })),
+  /** Apps whose plans are missing, or are from an earlier answer. */
+  missing: z.array(z.enum(scheduleApps)),
+});
+export type ReportData = z.infer<typeof reportDataSchema>;
+
+export const reportSchema = z.object({
+  id: z.int(),
+  period: z.enum(reportPeriods),
+  start: z.iso.date(),
+  end: z.iso.date(),
+  data: reportDataSchema,
+  /** The text of Claude; null until shared-ai has written it. */
+  summary: z.string().nullable(),
+});
+export type Report = z.infer<typeof reportSchema>;
+
+export const reportQuerySchema = z.object({ period: z.enum(reportPeriods) });
+
+export const insightSchema = z.object({
+  id: z.int(),
+  app: z.string(),
+  period: z.enum(reportPeriods),
+  start: z.iso.date(),
+  end: z.iso.date(),
+  title: z.string(),
+  body: z.string(),
+});
+export type Insight = z.infer<typeof insightSchema>;
+
+export const insightQuerySchema = z.object({ app: z.string().min(1).max(64).optional() });

@@ -8,6 +8,7 @@ import { pushLog } from './review-push.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerPlanRoutes } from './routes/plan.js';
+import { registerReportRoutes } from './routes/reports.js';
 import { registerRuleRoutes } from './routes/rules.js';
 import { registerScheduleRoutes } from './routes/schedule.js';
 import { createErrorHandler, notFound, requestLog } from './routes/shared.js';
@@ -53,6 +54,7 @@ export function createApp(
   registerNotificationRoutes(app, pool, userOf);
   registerScheduleRoutes(app, pool, userOf, options.service);
   registerPlanRoutes(app, pool, userOf, options.service);
+  registerReportRoutes(app, pool, userOf);
   registerPushRoutes(app, {
     db: pool,
     vapid: options.push?.vapid,
