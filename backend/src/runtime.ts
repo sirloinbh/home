@@ -166,12 +166,13 @@ export function shutdownOnce(
   return () => {
     closing ??= new Promise<void>((resolve) => {
       server.close(() => {
+        const failed = (error: unknown) =>
+          log({ level: 'error', event: 'shutdown_failed', message: messageOf(error) });
         void runtime
           .stop()
+          .catch(failed)
           .then(() => pool.end())
-          .catch((error: unknown) =>
-            log({ level: 'error', event: 'shutdown_failed', message: messageOf(error) }),
-          )
+          .catch(failed)
           .finally(resolve);
       });
     });
