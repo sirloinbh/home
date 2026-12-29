@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { types } from 'pg';
 
 import type { AiService } from './ai-service.js';
+import { planTools } from './ai-tools.js';
 import { pushLog } from './review-push.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
@@ -14,6 +15,7 @@ import { registerScheduleRoutes } from './routes/schedule.js';
 import { createErrorHandler, notFound, requestLog } from './routes/shared.js';
 import { setInt8Parser } from './standard/db.js';
 import { apiRateLimit } from './standard/rate-limit.js';
+import { registerToolRoutes } from './standard/tools.js';
 import { userIdOf } from './standard/user-data.js';
 import { registerPushRoutes, type SendPush, type VapidConfig } from './standard/web-push.js';
 
@@ -34,6 +36,8 @@ export function createApp(
     service?: AiService;
     /** Queues a new plan after a rule changed. */
     replan?: (userId: string) => void;
+    /** shared-ai's public key; left out, the AI tools are not served. */
+    toolsPublicKey?: string | undefined;
   } = {},
 ) {
   const app = express();
@@ -63,6 +67,14 @@ export function createApp(
   });
   // Job queues, recent runs and dead letters, behind the sign-in above (ADR-0018).
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
+  // The AI tools (#35) for shared-ai, outside /api: nginx does not forward them, and a signed call token guards them.
+  registerToolRoutes(app, {
+    app: 'home',
+    tools: planTools({ pool, service: options.service }),
+    pool,
+    publicKey: options.toolsPublicKey,
+    requireBinding: true,
+  });
   app.use('/api', notFound);
   app.use(createErrorHandler({ fields: true })); // fields: a validation 400 also lists the invalid fields by path (#674)
   return app;

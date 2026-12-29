@@ -63,11 +63,14 @@ const replan = (userId: string) =>
       message: error instanceof Error ? error.message : 'unknown error',
     }),
   );
-const server = createApp(pool, { auth, push, jobsStatus: jobs.status, service, replan }).listen(
-  port,
-  host,
-  () => console.log(`API http://${host}:${port}`),
-);
+const server = createApp(pool, {
+  auth,
+  push,
+  jobsStatus: jobs.status,
+  service,
+  replan,
+  toolsPublicKey: process.env.AI_TOOLS_PUBLIC_KEY,
+}).listen(port, host, () => console.log(`API http://${host}:${port}`));
 // Jobs start after the API listens; a start-up failure is logged and the API keeps serving, and a failed start is
 // retried with a new PgBoss a few times (runtime.ts).
 void jobs.start(
