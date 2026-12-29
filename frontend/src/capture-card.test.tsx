@@ -94,7 +94,51 @@ test('a failed record is shown as failed', async () => {
   render(<CaptureCard origin={ORIGIN} />);
   type('bench');
   fireEvent.click(await screen.findByRole('button', { name: 'Record 1 item' }));
-  expect(await screen.findByText('Failed: The app does not answer')).toBeInTheDocument();
+  expect(await screen.findByText(/Failed: The app does not answer/)).toBeInTheDocument();
+});
+
+test('while the records are written, cancel and the choices are locked and new text is kept', async () => {
+  let answer: (response: Response) => void = () => undefined;
+  const fetchMock = vi
+    .fn<() => Promise<Response>>()
+    .mockResolvedValueOnce(json(200, { captureId: 'c1', proposals, note: '' }))
+    .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  vi.stubGlobal('fetch', fetchMock);
+  render(<CaptureCard origin={ORIGIN} />);
+  type('two things');
+  fireEvent.click(await screen.findByRole('button', { name: 'Record 2 items' }));
+  const cancel = screen.getByRole('button', { name: 'Cancel' });
+  expect(cancel).toBeDisabled();
+  for (const box of screen.getAllByRole('checkbox')) expect(box).toBeDisabled();
+  fireEvent.click(cancel);
+  expect(screen.getByRole('region', { name: 'Records to create' })).toBeInTheDocument();
+  const input = screen.getByLabelText('What did you do?');
+  fireEvent.change(input, { target: { value: 'the next thing' } });
+  answer(json(200, { results: proposals.map(({ id }) => ({ id, ok: true, summary: 'Added' })) }));
+  expect(await screen.findByText('Recorded.')).toBeInTheDocument();
+  expect(input).toHaveValue('the next thing');
+});
+
+test('a partly failed confirm keeps the sentence and the values that were not recorded', async () => {
+  serve(
+    json(200, { captureId: 'c1', proposals, note: '' }),
+    json(200, {
+      results: [
+        { id: 'p1', ok: true, summary: 'Added a workout' },
+        { id: 'p2', ok: false, summary: 'The app does not answer' },
+      ],
+    }),
+  );
+  render(<CaptureCard origin={ORIGIN} />);
+  type('two things');
+  fireEvent.click(await screen.findByRole('button', { name: 'Record 2 items' }));
+  const list = await screen.findByRole('list', { name: 'What was recorded' });
+  expect(screen.getByLabelText('What did you do?')).toHaveValue('two things');
+  expect(list).toHaveTextContent('Failed: The app does not answer');
+  expect(list).toHaveTextContent(
+    'Money ledger: Add entry · Memo: Lunch kimchi stew · Amount: 9000',
+  );
+  expect(list).not.toHaveTextContent('Bench press');
 });
 
 test('cancelling records nothing', async () => {
