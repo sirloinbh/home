@@ -206,6 +206,14 @@ test('the notifier', withoutDb, async (t) => {
     answer = async () => undefined;
     assert.deepEqual(await queue(), ['web-push']);
     assert.equal(await run(jobs[1]!.input), 'sent');
+    // The push service says that the device is gone: it is removed, and there is nothing left to send to.
+    answer = async () => {
+      throw Object.assign(new Error('gone'), { statusCode: 410 });
+    };
+    await notifier.notify('p', notification('gone'));
+    assert.equal(await run(jobs[2]!.input), 'skipped');
+    const devices = await owner.query(`SELECT 1 FROM push_subscriptions WHERE user_id = 'p'`);
+    assert.equal(devices.rows.length, 0);
   });
 
   await t.test('the log holds no text', async () => {
