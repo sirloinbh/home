@@ -1,6 +1,7 @@
 import * as webpush from 'web-push';
 import { z } from 'zod';
 
+import type { AiService } from './ai-service.js';
 import type { Notification } from './notifier.js';
 import { HttpError } from './standard/http.js';
 import { type JobLog, type JobQueue, logJob, NonRetryable } from './standard/jobs.js';
@@ -27,38 +28,17 @@ export const DEFAULT_REVIEW_PUSH_CRON = '*/30 * * * *';
 /** A review older than this is not pushed (a new subscription should not announce last week's review). */
 const MAX_REVIEW_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
-const TIMEOUT_MS = 15_000;
 const answer = z.object({
   review: z
     .object({ weekStart: z.string(), weekEnd: z.string(), body: z.string(), createdAt: z.string() })
     .nullable(),
 });
 
-/** shared-ai's service API with this app's token; the token goes only in the Authorization header. */
-export function createReviewReader(options: {
-  url: string;
-  token: string;
-  fetchImpl?: typeof fetch;
-}): ReviewReader {
-  const fetchImpl = options.fetchImpl ?? fetch;
+/** The review is the owner's: `system` is a job that acts for the owner. */
+export function createReviewReader(service: AiService): ReviewReader {
   return {
-    async latest() {
-      const response = await fetchImpl(
-        `${options.url.replace(/\/+$/, '')}/api/service/weekly-review`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${options.token}` },
-          body: '{}',
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        },
-      );
-      if (!response.ok)
-        throw new HttpError(
-          response.status,
-          `shared-ai answered ${response.status} for the weekly review`,
-        );
-      return answer.parse(await response.json()).review;
-    },
+    latest: async () =>
+      answer.parse(await service('weekly-review', { actingUser: 'system' })).review,
   };
 }
 

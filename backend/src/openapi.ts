@@ -9,6 +9,8 @@ import {
   notificationSettingSchema,
   ruleInputSchema,
   savedRuleSchema,
+  scheduleRangeSchema,
+  scheduleSchema,
 } from './contract.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
@@ -75,6 +77,12 @@ export const operations: Record<string, Operation> = {
     body: ['NotificationSettingInput', notificationSettingInputSchema],
     response: ['NotificationSetting', notificationSettingSchema],
     status: [200, 400, 404],
+  },
+  'GET /api/schedule': {
+    summary: 'List the plans of every app between two dates (at most 62 days)',
+    query: scheduleRangeSchema,
+    response: ['Schedule', scheduleSchema],
+    status: [200, 400],
   },
   'GET /api/push/config': {
     summary:
