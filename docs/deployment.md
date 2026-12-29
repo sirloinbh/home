@@ -4,17 +4,16 @@ It runs on a single personal-account Lightsail server with Docker Compose (web, 
 
 ## Value summary
 
-| Item                 | Value                                                                                                                                                                                            |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Server app folder    | `/opt/home`                                                                                                                                                                                      |
-| Local web / DB ports | `127.0.0.1:8115` / `127.0.0.1:15415`                                                                                                                                                             |
-| Address              | `https://home.daysofme.com` (the shared proxy on the server forwards it to the web port below, [server-proxy.md](https://github.com/sirloinbh/project-standards/blob/main/docs/server-proxy.md)) |
-| Server web           | `127.0.0.1:8115` (`WEB_BIND` and `WEB_PORT` in the server `.env`. The deploy script also checks health on this `WEB_PORT`)                                                                       |
-| DB name              | `home`                                                                                                                                                                                           |
-| Auto-deploy timer    | `home-autodeploy.timer` (starts at `3min 150s` after boot, then every 2 minutes)                                                                                                                 |
-| Deploy lock          | `/run/lock/apps-deploy.lock` (shared by every app on the server. Only one app builds and deploys at a time)                                                                                      |
-| AWS CLI profile      | `home-personal` (personal account, separate from the company profile)                                                                                                                            |
-| SSH key              | `~/.ssh/home-lightsail` (kept only on the PC)                                                                                                                                                    |
+| Item                      | Value                                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Server app folder         | `/opt/home`                                                                                                                                                                                      |
+| Local web / DB ports      | `127.0.0.1:8115` / `127.0.0.1:15415`                                                                                                                                                             |
+| Address                   | `https://home.daysofme.com` (the shared proxy on the server forwards it to the web port below, [server-proxy.md](https://github.com/sirloinbh/project-standards/blob/main/docs/server-proxy.md)) |
+| Server web                | `127.0.0.1:8115` (`WEB_BIND` and `WEB_PORT` in the server `.env`. The deploy script also checks health on this `WEB_PORT`)                                                                       |
+| DB name                   | `home`                                                                                                                                                                                           |
+| Auto-deploy timer         | `home-autodeploy.timer` (starts at `3min 150s` after boot, then every 2 minutes)                                                                                                                 |
+| Deploy lock               | `/run/lock/apps-deploy.lock` (shared by every app on the server. Only one app builds and deploys at a time)                                                                                      |
+| Server, firewall, SSH key | Managed in [shared-aws-infrastructure](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/README.md), not in this repo                                                             |
 
 ## Server `.env` keys
 
@@ -22,11 +21,11 @@ Create the values only on the server and never leave them in the repository, cha
 
 | Key                                                                                                                               | Where it is created                                                                                  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POSTGRES_DB`                                                                                                                     | user-data (first boot)                                                                               | `home`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `POSTGRES_USER`                                                                                                                   | user-data                                                                                            | `home`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `POSTGRES_PASSWORD`                                                                                                               | user-data (generated randomly on the server)                                                         | Secret value. Never take it off the server                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `WEB_BIND`                                                                                                                        | user-data                                                                                            | `127.0.0.1`. Only the proxy on the same server reaches the app; the web port is not open in the firewall                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `WEB_PORT`                                                                                                                        | user-data                                                                                            | `8115`. The proxy forwards `home.daysofme.com` to this port, so it must match the registry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `POSTGRES_DB`                                                                                                                     | `deploy/bootstrap-env.sh`                                                                            | `home`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `POSTGRES_USER`                                                                                                                   | `deploy/bootstrap-env.sh`                                                                            | `home`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `POSTGRES_PASSWORD`                                                                                                               | `deploy/bootstrap-env.sh` (generated randomly on the server)                                         | Secret value. Never take it off the server                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `WEB_BIND`                                                                                                                        | `deploy/bootstrap-env.sh`                                                                            | `127.0.0.1`. Only the proxy on the same server reaches the app; the web port is not open in the firewall                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `WEB_PORT`                                                                                                                        | `deploy/bootstrap-env.sh`                                                                            | `8115`. The proxy forwards `home.daysofme.com` to this port, so it must match the registry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `NODE_AUTH_TOKEN`                                                                                                                 | [User] enter directly                                                                                | Classic PAT for reading GitHub Packages (`read:packages` only). Secret value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`                                                                                            | [User] enter in the shared file                                                                      | Bucket and region for the S3 copy of DB dumps. If absent, backups stay only on the server ([Backup and restore](backup-restore.md))                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `BACKUP_AWS_ACCESS_KEY_ID`, `BACKUP_AWS_SECRET_ACCESS_KEY`                                                                        | [User] enter in the shared file                                                                      | Upload-only key for the bucket. Secret value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -41,6 +40,8 @@ Create the values only on the server and never leave them in the repository, cha
 | `OWNER_USER_ID`                                                                                                                   | [User] enter directly                                                                                | The owner's shared-auth user id. The jobs plan, write reports and send notifications for this user. Empty: they do nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `REVIEW_PUSH_CRON`                                                                                                                | Optional                                                                                             | When the job looks for a new weekly review (cron, Asia/Seoul). Empty: every 30 minutes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
+`deploy/remote-deploy.sh` runs `deploy/bootstrap-env.sh` only on a server without a `.env`; an existing file stays as it is.
+
 `IMAGE_TAG` is decided by the deploy script from the commit, so do not put it in `.env`.
 
 The "shared file" is the single file `/opt/project-standards/.env` on the server (ADR-0010). Instead of putting the AWS keys that every app shares (`BACKUP_*`, `SECRETS_AWS_*`) into each app, keep them here once. Create it once at the start:
@@ -52,38 +53,29 @@ install -m 600 /dev/null /opt/project-standards/.env   # then put the keys in wi
 
 Scripts read the shared file first, and read the app `.env` only when a key is missing.
 
-## 1. One-time setup [User]
+## 1. Server and infrastructure [User]
 
-1. **AWS CLI profile**
-   ```powershell
-   aws configure --profile home-personal
-   aws sts get-caller-identity --profile home-personal   # confirm it is the personal account ID
-   ```
-2. **SSH key**
-   ```powershell
-   ssh-keygen -t ed25519 -f $HOME/.ssh/home-lightsail -C home
-   ```
-3. **Variables file:** copy `infrastructure/terraform.tfvars.example` to `infrastructure/terraform.tfvars` and fill in `aws_profile`, `expected_account_id`, `allowed_cidrs`, and `budget_emails`. This file and `terraform.tfstate` are excluded from git.
+This repo has no Terraform files. The one server of all the apps, its firewall, static IP and DNS live in [shared-aws-infrastructure](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/README.md):
 
-## 2. Apply the infrastructure [User]
+- Setup of the AWS profile, the SSH key and the variables file: [operations doc](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md), section 1
+- Plan and apply: section 2
+- A lost server comes back from a snapshot: section 13. The first boot of a new server installs only Docker, not the apps.
 
-```powershell
-cd infrastructure
-terraform init
-terraform plan -out=deploy.tfplan     # check the list of resources to create and the account
-terraform apply deploy.tfplan
-terraform output                      # static_ip, url, ssh, server_ip_parameter (the address is also in SSM: `server-ip` prints it)
-```
+## 2. Timers on the server
 
-- On first boot, user-data sets up swap, Docker, the repository clone, the server `.env`, the backup cron, and the auto-deploy timer.
-- If you lose the state, Terraform can no longer manage the resources, so back it up separately in a safe place off the PC.
+Once per server, after the first deploy: `sudo bash /opt/home/deploy/install-autodeploy.sh` (section 4) and `sudo bash /opt/home/deploy/install-backup.sh` (section 4-1).
 
 ## 3. App deploy and rollback
 
-```powershell
-./scripts/deploy.ps1 -Server (server-ip) -Ref origin/main   # deploy
-./scripts/deploy.ps1 -Server (server-ip) -Rollback          # return to the previous deploy
+Normally a merge to main deploys by itself (section 4). By hand, run these **on the server** (`server-ssh`, section 5):
+
+```bash
+bash /opt/home/deploy/remote-deploy.sh deploy origin/main   # deploy
+bash /opt/home/deploy/remote-deploy.sh rollback             # return to the previous deploy
+bash /opt/home/deploy/remote-deploy.sh rollback <tag>       # return to an earlier commit (12 characters)
 ```
+
+**A rollback pauses the auto deploy.** It records the commit that is now on main in `.autodeploy-failed`, so the timer does not deploy that commit again. The next commit on main is deployed as usual: merge the fix or a revert.
 
 Deploy order (`deploy/remote-deploy.sh`):
 
@@ -127,7 +119,7 @@ rm /opt/home/.autodeploy-failed                        # retry a commit whose de
 
 ## 4-1. Alerts (healthchecks.io)
 
-The firewall is open only to allowed IPs, so an outside monitoring service cannot reach the server. So the server sends pings outward, and healthchecks.io sends an email if pings stop or a failure ping arrives (#284). Even if the whole server stops, the pings stop, so you will know.
+Port 443 is open to everyone, but SSH and port 80 are limited to allowed IPs, and an outside service cannot see the timers, the backups or the disk. So the server sends pings outward, and healthchecks.io sends an email if pings stop or a failure ping arrives (#284). Even if the whole server stops, the pings stop, so you will know.
 
 | Check   | Server `.env` key                                                        | Where the ping is sent from                                                                                                                                                                                                                                                                        | healthchecks.io period / grace |
 | ------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
@@ -162,14 +154,14 @@ Both files are managed by project-standards. The answer of the API is JSON with 
 ## 5. Access
 
 - **Browser:** `https://home.daysofme.com` (public; protected by sign-in)
-- **SSH:** `server-ssh` (a shell) or `server-ssh "<command>"`. The address comes from SSM through `server-ip`, with a DNS fallback; install the tools with `tools/install.ps1` and open a new terminal (project-standards `docs/tools.md`)
+- **SSH:** `server-ssh` (a shell) or `server-ssh "<command>"`. The address comes from SSM through `server-ip`, with a DNS fallback; to install the tools, see [tools.md](https://github.com/sirloinbh/project-standards/blob/main/docs/tools.md) of project-standards
 - **SSH tunnel (if the proxy is down):** `server-ssh -L 8115:127.0.0.1:<WEB_PORT>`, then `http://localhost:8115`
 - **Logs:** on the server, `cd /opt/home && docker compose logs --tail 100 api`
 
-## 6. Changing the allowed IPs
+## 6. Changing the allowed IPs [User]
 
-Edit `allowed_cidrs` in `terraform.tfvars`, then run `terraform apply`. Opening to everyone (`/0`) is rejected by variable validation.
+The list covers SSH and port 80; port 443 is open to everyone. It is `allowed_cidrs` in shared-aws-infrastructure ([operations doc](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md), section 7).
 
 ## 7. Teardown [User]
 
-After bringing the backups you need to the PC, run `terraform destroy`. Automatic snapshots remain after the instance is deleted and can incur costs, so check in the Lightsail console.
+The server is shared, so it is never removed for one app. Tearing it down removes every app, its database and the automatic snapshots ([operations doc](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md), section 9). Bring the backups you need to the PC first ([Backup and restore](backup-restore.md)).
