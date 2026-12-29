@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import {
   captureOrigin,
@@ -18,6 +18,7 @@ import { Checkbox } from './components/ui/checkbox';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
+import { plural } from './lib/format';
 import { errorText, useNotice } from './lib/use-notice';
 
 // #5 One line of plain language becomes records in the apps, after one confirmation (project-standards#1313).
@@ -44,6 +45,13 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
   const [busy, setBusy] = useState(false);
   const { notice, status, error, clear } = useNotice();
   const client = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLUListElement>(null);
+  // The Record button is gone once the results are there. If it had the focus, that fell to the page: move it to the
+  // results (#59). Focus that is in a field stays there.
+  useEffect(() => {
+    if (results && document.activeElement === document.body) resultsRef.current?.focus();
+  }, [results]);
   if (resolved === null) return null;
 
   const reset = () => {
@@ -51,6 +59,11 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
     setSkipped(new Set());
     setResults(undefined);
     clear();
+  };
+
+  const cancel = () => {
+    reset();
+    inputRef.current?.focus();
   };
 
   const ask = async () => {
@@ -65,6 +78,7 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
       else {
         setSubmitted(sentence);
         setProposed(answer);
+        status(`${plural(answer.proposals.length, 'record')} to confirm`);
       }
     } catch (cause) {
       error(errorText(cause));
@@ -132,6 +146,7 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
             <Label htmlFor={inputId}>What did you do?</Label>
             <Input
               id={inputId}
+              ref={inputRef}
               value={text}
               maxLength={500}
               placeholder="bench 60kg 5x5, or lunch kimchi stew 9000 won"
@@ -193,14 +208,19 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
               >
                 Record {approved} {approved === 1 ? 'item' : 'items'}
               </BusyButton>
-              <Button type="button" variant="outline" disabled={busy} onClick={reset}>
+              <Button type="button" variant="outline" disabled={busy} onClick={cancel}>
                 Cancel
               </Button>
             </div>
           </section>
         ) : null}
         {results ? (
-          <ul aria-label="What was recorded" className="flex flex-col gap-1 text-body-sm">
+          <ul
+            ref={resultsRef}
+            tabIndex={-1}
+            aria-label="What was recorded"
+            className="flex flex-col gap-1 text-body-sm"
+          >
             {results.map((result) => (
               <li key={result.id} className={result.ok ? 'text-foreground' : 'text-destructive'}>
                 {result.ok ? 'Done: ' : 'Failed: '}

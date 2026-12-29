@@ -100,7 +100,9 @@ test('malformed VAPID settings turn push off with one line that holds no value',
   const lines: Record<string, unknown>[] = [];
   const collect = (line: Record<string, unknown>) => void lines.push(line);
   assert.equal(createPush(good, collect)?.vapid.publicKey, keys.publicKey);
-  assert.equal(createPush({ ...good, VAPID_SUBJECT: undefined }, collect), undefined);
+  for (const name of Object.keys(good))
+    for (const missing of [undefined, ' '])
+      assert.equal(createPush({ ...good, [name]: missing }, collect), undefined, name);
   assert.equal(lines.length, 0);
   for (const bad of [
     { VAPID_SUBJECT: 'me@example.com' },

@@ -10,6 +10,8 @@ test('the overview page loads, reaches the API and has no accessibility violatio
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await expect(page.getByText('Server connected')).toBeVisible();
+  // A screen reader picks its voice from it; axe only checks that it is a valid code (#49).
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expectNoHorizontalOverflow(page);
   const result = await new AxeBuilder({ page }).analyze();
   expect(result.violations).toEqual([]);
