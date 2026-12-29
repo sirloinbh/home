@@ -1,10 +1,31 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { createQueryClient } from './lib/query';
+import type { useLatestInsights } from './reports/reports-data';
 import { TodayCards } from './today-cards';
 import { appLink, fetchToday } from './today-data';
+
+// The insights come from home's own API; `fetch` in these tests is the AI service.
+vi.mock(import('./reports/reports-data'), async (load) => ({
+  ...(await load()),
+  useLatestInsights: () =>
+    ({
+      data: [
+        {
+          id: 7,
+          app: 'study-log',
+          period: 'day',
+          start: '2026-12-06',
+          end: '2026-12-06',
+          title: 'Review quiz',
+          body: 'Text',
+        },
+      ],
+    }) as ReturnType<typeof useLatestInsights>,
+}));
 
 const summary = (headline: string, empty = false) => ({
   date: '2026-12-07',
@@ -20,7 +41,9 @@ const answer = (status: number, body: unknown) =>
 const show = (origin: string | null = 'https://ai.daysofme.com') =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <TodayCards origin={origin} />
+      <MemoryRouter>
+        <TodayCards origin={origin} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 
@@ -56,6 +79,11 @@ test('one card per app with its headline and figures, and a link into the app', 
   expect(within(cards[1]).getByRole('link', { name: /Add/ })).toHaveAttribute(
     'href',
     'https://study-log.daysofme.com/today',
+  );
+  // The latest insight about an app is one click away.
+  expect(within(cards[1]).getByRole('link', { name: /Insight: Review quiz/ })).toHaveAttribute(
+    'href',
+    '/reports?view=insights&app=study-log#insight-7',
   );
   // An app that did not answer says so and has no link.
   expect(within(cards[2]).getByText('Could not load: The app did not answer')).toBeInTheDocument();
@@ -105,7 +133,9 @@ test('a failed refresh keeps the loaded cards with a note, and the retry clears 
   const client = createQueryClient();
   render(
     <QueryClientProvider client={client}>
-      <TodayCards origin="https://ai.daysofme.com" />
+      <MemoryRouter>
+        <TodayCards origin="https://ai.daysofme.com" />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   await screen.findByText('2 workouts, 14 sets');
@@ -130,7 +160,9 @@ test('coming back to the window within 30 seconds sends no request, later it doe
   vi.stubGlobal('fetch', fetchMock);
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <TodayCards origin="https://ai.daysofme.com" />
+      <MemoryRouter>
+        <TodayCards origin="https://ai.daysofme.com" />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   await screen.findByText('2 workouts, 14 sets');
