@@ -1,6 +1,6 @@
 # Next steps
 
-Last updated: **YYYY-MM-DD (Asia/Seoul)**. This file is used as `docs/next-steps/README.md`. Do not create a new one per date; update the same file. Before acting, check the actual state on GitHub again.
+Last updated: **2026-12-30 (Asia/Seoul)**. This file is used as `docs/next-steps/README.md`. Do not create a new one per date; update the same file. Before acting, check the actual state on GitHub again.
 
 ## Update rules
 
@@ -11,21 +11,22 @@ Last updated: **YYYY-MM-DD (Asia/Seoul)**. This file is used as `docs/next-steps
 
 ## Top priority
 
-| Order | Item                                                             | Current state   | Next action and prerequisites          |
-| ----- | ---------------------------------------------------------------- | --------------- | -------------------------------------- |
-| 1     | [#number Title](https://github.com/sirloinbh/home/issues/number) | Facts confirmed | What to do and what is being waited on |
+| Order | Item                                                                                          | Current state                                                  | Next action and prerequisites                                                                       |
+| ----- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 1     | [#82 Set the AI service token and the push keys](https://github.com/sirloinbh/home/issues/82) | The names were checked on the server: the settings are missing | The owner follows the card. Then check the Schedule and Reports screens and one push with real data |
+| 2     | [#32 Google Calendar](https://github.com/sirloinbh/home/issues/32)                            | Not started                                                    | The planner can then keep busy times free                                                           |
 
 ## What the user needs to do
 
-- [ ] Work that needs a user decision, approval, or direct action. Related issue number and link to the guide document
+- [ ] [#82](https://github.com/sirloinbh/home/issues/82): set the AI service token, the push keys and the owner's id on the server. Until then there are no plans, reports or notifications.
 
 ## Follow-up work
 
-- Work not started now but not to be forgotten. If there is no issue, file one and write its number.
+- Small cards: #57, #63, #64, #65, #66.
 
 ## Operating state
 
-| Item            | Value checked         | Date checked |
-| --------------- | --------------------- | ------------ |
-| Deployed commit | `/opt/home/.deployed` | YYYY-MM-DD   |
-| Last DB dump    | `/var/backups/home/`  | YYYY-MM-DD   |
+| Item            | Value checked  | Date checked |
+| --------------- | -------------- | ------------ |
+| Deployed commit | `76d131c9dd75` | 2026-12-30   |
+| Last DB dump    | Not checked    |              |

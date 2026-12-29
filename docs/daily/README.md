@@ -16,6 +16,8 @@ Accumulate a summary for each workday as `docs/daily/YYYY-MM-DD.md`. Dates are i
 
 <!-- Add a new date at the top, as a list item: the date, then its file name in parentheses -->
 
+- 2026-12-30 ([2026-12-30.md](2026-12-30.md))
+
 ---
 
 ## Date file format (`docs/daily/YYYY-MM-DD.md`)

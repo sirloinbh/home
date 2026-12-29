@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -32,4 +32,18 @@ test('the request limits are the ones of the code', () => {
   assert.ok(section.includes(`| ${API_LIMIT_PER_MINUTE} requests a minute on \`/api\``));
   assert.ok(section.includes(`| ${USER_LIMIT.max} requests a minute | Signed-in user |`));
   assert.equal(USER_LIMIT.windowMs, 60_000);
+});
+
+test('every file of this repo that the document names exists (#62)', () => {
+  // A path in another repository is a link, so links are taken out first.
+  const own = doc.replace(/\]\(https?:[^)]*\)/g, ']');
+  const paths = [
+    ...own.matchAll(
+      /(?<![\w./-])(?:\/opt\/home\/|\.\/)?((?:backend|deploy|docs|frontend|infrastructure|scripts|tools)\/[\w./-]*\w)/g,
+    ),
+  ].map(([, path]) => path!);
+  assert.ok(paths.includes('deploy/remote-deploy.sh'));
+  const missing = [...new Set(paths)].filter((path) => !existsSync(join(root, path)));
+  assert.deepEqual(missing, []);
+  assert.match(own, /deploy\/remote-deploy\.sh rollback/);
 });
