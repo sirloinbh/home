@@ -28,7 +28,8 @@ const PREPARE_DAYS = 14;
 
 type StoredBlock = PlannedBlock & { id: number };
 
-const toBlock = (row: Record<string, unknown>) =>
+export const BLOCK_COLUMNS = 'id, kind, title, starts_at, minutes, rule_id, app, item_id, status';
+export const toBlock = (row: Record<string, unknown>) =>
   ({
     id: row['id'],
     kind: row['kind'],
@@ -99,7 +100,7 @@ export async function makePlan(options: {
     // One plan of a user at a time, or two open screens would each store the same proposals.
     await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 34))', [userId]);
     const { rows } = await db.query(
-      `SELECT id, kind, title, starts_at, minutes, rule_id, app, item_id, status FROM planned_blocks
+      `SELECT ${BLOCK_COLUMNS} FROM planned_blocks
        WHERE user_id = $1 AND starts_at >= $2::date::timestamp AT TIME ZONE 'Asia/Seoul'`,
       [userId, earliest],
     );

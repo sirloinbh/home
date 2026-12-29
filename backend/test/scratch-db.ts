@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import { Client, Pool } from 'pg';
 
@@ -34,6 +35,13 @@ export async function scratchDb(t: { after: (fn: () => Promise<void>) => void })
   t.after(async () => {
     await pool.end();
     await owner.end();
+    // `end` can resolve before the server has closed the connections. Dropping the database then would end them with an
+    // error that no test is waiting for, so give them up to a second.
+    for (let tries = 0; tries < 50; tries += 1) {
+      const open = await admin.query('SELECT 1 FROM pg_stat_activity WHERE datname = $1', [name]);
+      if (open.rows.length === 0) break;
+      await sleep(20);
+    }
     await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await admin.query(`DROP ROLE IF EXISTS ${role}`);
     await admin.end();
