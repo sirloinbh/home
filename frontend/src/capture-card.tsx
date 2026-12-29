@@ -5,6 +5,7 @@ import {
   type CaptureResult,
   confirmCapture,
   nameText,
+  type Proposal,
   proposeCapture,
   type Proposed,
   valueLines,
@@ -22,6 +23,13 @@ import { errorText, useNotice } from './lib/use-notice';
 // Step 1 asks shared-ai what the sentence would record (nothing runs); step 2 lists the proposals, each can be left
 // out, and only the approved ones run. The page shows what each one did.
 
+/** A result with the proposal it came from, so a failed one can still show its values. */
+type Recorded = CaptureResult & { proposal: Proposal | undefined };
+
+/** "Workout memo: Add workout". */
+const proposalName = (proposal: Proposal) =>
+  `${nameText(proposal.app)}: ${nameText(proposal.tool)}`;
+
 /** `origin` is for tests; in the app it comes from the address (null where there is no AI service). */
 export function CaptureCard({ origin }: { origin?: string | null }) {
   const resolved = origin !== undefined ? origin : captureOrigin();
@@ -29,7 +37,9 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
   const [text, setText] = useState('');
   const [proposed, setProposed] = useState<Proposed | undefined>(undefined);
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
-  const [results, setResults] = useState<CaptureResult[] | undefined>(undefined);
+  // The sentence the proposals came from: the input is cleared only when it still holds it.
+  const [submitted, setSubmitted] = useState('');
+  const [results, setResults] = useState<Recorded[] | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const { notice, status, error, clear } = useNotice();
   if (resolved === null) return null;
@@ -50,7 +60,10 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
       const answer = await proposeCapture(resolved, sentence);
       if (answer.proposals.length === 0)
         status(answer.note || 'Nothing to record from that sentence.');
-      else setProposed(answer);
+      else {
+        setSubmitted(sentence);
+        setProposed(answer);
+      }
     } catch (cause) {
       error(errorText(cause));
     } finally {
@@ -66,13 +79,20 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
     clear();
     try {
       const answer = await confirmCapture(resolved, proposed.captureId, approve);
-      setResults(answer.results);
+      const allOk = answer.results.every((r) => r.ok);
+      setResults(
+        answer.results.map((result) => ({
+          ...result,
+          proposal: proposed.proposals.find((p) => p.id === result.id),
+        })),
+      );
       setProposed(undefined);
-      setText('');
+      // Text typed while the records were being written is kept, and so is a sentence that was not fully recorded.
+      if (allOk) setText((current) => (current.trim() === submitted ? '' : current));
       status(
-        answer.results.every((r) => r.ok)
+        allOk
           ? 'Recorded.'
-          : 'Some records could not be created. See the list.',
+          : 'Some records could not be created. Record only the failed ones again.',
       );
     } catch (cause) {
       error(errorText(cause));
@@ -130,6 +150,7 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
                     <Checkbox
                       id={id}
                       checked={!skipped.has(proposal.id)}
+                      disabled={busy}
                       onCheckedChange={(checked) =>
                         setSkipped((previous) => {
                           const next = new Set(previous);
@@ -143,9 +164,7 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
                       htmlFor={id}
                       className="flex min-w-0 flex-col items-start gap-1 font-normal"
                     >
-                      <span className="font-medium">
-                        {nameText(proposal.app)}: {nameText(proposal.tool)}
-                      </span>
+                      <span className="font-medium">{proposalName(proposal)}</span>
                       <span className="text-body-sm break-words text-muted-foreground">
                         {valueLines(proposal.input).join(' · ')}
                       </span>
@@ -164,7 +183,7 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
               >
                 Record {approved} {approved === 1 ? 'item' : 'items'}
               </BusyButton>
-              <Button type="button" variant="outline" onClick={reset}>
+              <Button type="button" variant="outline" disabled={busy} onClick={reset}>
                 Cancel
               </Button>
             </div>
@@ -176,6 +195,13 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
               <li key={result.id} className={result.ok ? 'text-foreground' : 'text-destructive'}>
                 {result.ok ? 'Done: ' : 'Failed: '}
                 {result.summary}
+                {!result.ok && result.proposal ? (
+                  <span className="block break-words text-muted-foreground">
+                    {[proposalName(result.proposal), ...valueLines(result.proposal.input)].join(
+                      ' · ',
+                    )}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>
