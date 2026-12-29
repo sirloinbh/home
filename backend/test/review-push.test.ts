@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import * as webpush from 'web-push';
+
 import {
+  createPush,
   createReviewReader,
   DEFAULT_REVIEW_PUSH_CRON,
   type Review,
@@ -111,6 +114,34 @@ test('a push that failed on every device is not marked, so the next run tries ag
   delivered = true;
   assert.equal((await runReviewPush(db, reader, notify, log, () => NOW)).pushed, true);
   assert.equal(db.pushed.size, 1);
+});
+
+test('malformed VAPID settings turn push off with one line that holds no value', () => {
+  const keys = webpush.generateVAPIDKeys();
+  const good = {
+    VAPID_PUBLIC_KEY: keys.publicKey,
+    VAPID_PRIVATE_KEY: keys.privateKey,
+    VAPID_SUBJECT: 'mailto:me@example.com',
+  };
+  const lines: Record<string, unknown>[] = [];
+  const collect = (line: Record<string, unknown>) => void lines.push(line);
+  assert.equal(createPush(good, collect)?.vapid.publicKey, keys.publicKey);
+  assert.equal(createPush({ ...good, VAPID_SUBJECT: undefined }, collect), undefined);
+  assert.equal(lines.length, 0);
+  for (const bad of [
+    { VAPID_SUBJECT: 'me@example.com' },
+    { VAPID_PUBLIC_KEY: keys.publicKey.slice(0, 40) },
+    { VAPID_PRIVATE_KEY: keys.privateKey.slice(0, 20) },
+  ]) {
+    lines.length = 0;
+    assert.equal(createPush({ ...good, ...bad }, collect), undefined);
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0]?.['level'], 'error');
+    assert.equal(lines[0]?.['event'], 'push_setup_failed');
+    assert.match(String(lines[0]?.['message']), /vapid/i);
+    for (const value of Object.values({ ...good, ...bad }))
+      assert.equal(String(lines[0]?.['message']).includes(value), false);
+  }
 });
 
 test('with no device to send to the run ends quietly and the week is not marked', async () => {
