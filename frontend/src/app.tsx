@@ -51,15 +51,13 @@ function Overview() {
   const health = useHealth();
   return (
     <section aria-labelledby="overview-title" className="flex flex-col gap-4">
-      <h1 id="overview-title">Overview</h1>
-      <p className="text-body text-muted-foreground">
-        A personal home screen that shows today across all apps (workout, meals and sleep, spending,
-        study, routines) and links into each app. It reads each app's read-only today_summary tool
-        through shared-ai. There is one user (me); sign-in is the shared owner-only sign-in.
-      </p>
-      <p role="status" className="text-caption">
-        {healthText(health)}
-      </p>
+      {/* Only what needs attention, beside the heading, so the cards do not jump when it goes away (#66). */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h1 id="overview-title">Overview</h1>
+        <p role="status" className="text-caption">
+          {health.state === 'ok' ? null : healthText(health)}
+        </p>
+      </div>
       <TodayCards />
       <CaptureCard />
       <WeeklyReviewCard />

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { CaptureCard } from './capture-card';
-import { nameText, valueLines } from './capture-data';
+import { nameText, valueLines } from './lib/ai-capture';
 import { createQueryClient } from './lib/query';
 import { TodayCards } from './today-cards';
 
