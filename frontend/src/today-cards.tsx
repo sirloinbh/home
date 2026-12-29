@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import type { Insight } from '../../shared/contract';
 import { LoadFailed, LoadingRegion } from './components/load-state/load-state';
+import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { aiOrigin } from './lib/ai-chat';
 import { ROOT_DOMAIN } from './lib/auth-config';
@@ -49,10 +50,12 @@ function AppCard({ card, insight }: { card: TodayCard; insight: Insight | undefi
         </dl>
       ) : null}
       {href ? (
-        <a className="self-start text-body-sm underline" href={href}>
-          {summary.empty ? 'Add' : 'Open'}
-          <span className="sr-only"> {label}</span>
-        </a>
+        <Button asChild variant="outline" size="sm" className="mt-2 self-start">
+          <a href={href}>
+            {summary.empty ? 'Add' : 'Open'}
+            <span className="sr-only"> {label}</span>
+          </a>
+        </Button>
       ) : null}
       {insightLink}
     </li>

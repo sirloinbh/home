@@ -1,16 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import {
-  captureOrigin,
-  type CaptureResult,
-  confirmCapture,
-  nameText,
-  type Proposal,
-  proposeCapture,
-  type Proposed,
-  valueLines,
-} from './capture-data';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
@@ -18,6 +8,17 @@ import { Checkbox } from './components/ui/checkbox';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
+import {
+  type CaptureProposal,
+  type CaptureResult,
+  confirmCapture,
+  nameText,
+  proposeCapture,
+  type Proposed,
+  valueLines,
+} from './lib/ai-capture';
+import { aiOrigin } from './lib/ai-chat';
+import { ROOT_DOMAIN } from './lib/auth-config';
 import { plural } from './lib/format';
 import { errorText, useNotice } from './lib/use-notice';
 
@@ -26,15 +27,15 @@ import { errorText, useNotice } from './lib/use-notice';
 // out, and only the approved ones run. The page shows what each one did.
 
 /** A result with the proposal it came from, so a failed one can still show its values. */
-type Recorded = CaptureResult & { proposal: Proposal | undefined };
+type Recorded = CaptureResult & { proposal: CaptureProposal | undefined };
 
 /** "Workout memo: Add workout". */
-const proposalName = (proposal: Proposal) =>
+const proposalName = (proposal: CaptureProposal) =>
   `${nameText(proposal.app)}: ${nameText(proposal.tool)}`;
 
 /** `origin` is for tests; in the app it comes from the address (null where there is no AI service). */
 export function CaptureCard({ origin }: { origin?: string | null }) {
-  const resolved = origin !== undefined ? origin : captureOrigin();
+  const resolved = origin !== undefined ? origin : aiOrigin(window.location, ROOT_DOMAIN);
   const inputId = useId();
   const [text, setText] = useState('');
   const [proposed, setProposed] = useState<Proposed | undefined>(undefined);
