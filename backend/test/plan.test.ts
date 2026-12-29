@@ -98,8 +98,8 @@ test('the stored plan', withoutDb, async (t) => {
        VALUES ($1, 'event_preparation', $2)`,
       [userId, JSON.stringify(preparation.rule)],
     );
-  const make = (userId: string, ai: AiService | undefined = oneInterview) =>
-    makePlan({ pool, service: ai, userId, now, log });
+  const make = (userId: string, ai: AiService | null = oneInterview) =>
+    makePlan({ pool, service: ai ?? undefined, userId, now, log });
   const rowsOf = async (userId: string) =>
     (
       await owner.query(
@@ -154,7 +154,7 @@ test('the stored plan', withoutDb, async (t) => {
     await addRule('down');
     const first = await make('down');
     assert.deepEqual(await make('down', down), { ...first, current: false });
-    assert.deepEqual(await make('down', undefined), { ...first, current: false });
+    assert.deepEqual(await make('down', null), { ...first, current: false });
   });
 
   await t.test('the nightly job tells the owner; a rule change does not', async () => {
