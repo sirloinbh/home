@@ -4,6 +4,7 @@ import { LoadFailed, LoadingRegion } from './components/load-state/load-state';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { aiOrigin } from './lib/ai-chat';
 import { ROOT_DOMAIN } from './lib/auth-config';
+import { RefreshFailed } from './refresh-failed';
 import { appLabel, appLink, fetchToday, type TodayCard } from './today-data';
 
 // #1312 Today across the apps: one card per app with its headline and figures, and a link that opens the app.
@@ -54,6 +55,7 @@ export function TodayCards({ origin }: { origin?: string | null }) {
     queryKey: ['today', resolved],
     queryFn: ({ signal }) => fetchToday(resolved as string, signal),
     enabled: resolved !== null,
+    // One request fans out to every app, so a failure is not retried on its own: loaded cards stay, with a retry (#58).
     retry: false,
   });
   if (resolved === null) return null;
@@ -64,21 +66,28 @@ export function TodayCards({ origin }: { origin?: string | null }) {
           Today
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        {query.isPending ? (
-          <LoadingRegion label="Loading today" shape="card" />
-        ) : query.isError ? (
-          <LoadFailed message={query.error.message} onRetry={() => void query.refetch()} />
-        ) : query.data.length === 0 ? (
-          <p className="text-body-sm text-muted-foreground">
-            No app answers yet. Each app shows up here once it offers its daily summary.
-          </p>
+      <CardContent className="flex flex-col gap-3">
+        {query.data === undefined ? (
+          query.isError ? (
+            <LoadFailed message={query.error.message} onRetry={() => void query.refetch()} />
+          ) : (
+            <LoadingRegion label="Loading today" shape="card" />
+          )
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {query.data.map((card) => (
-              <AppCard key={card.app} card={card} />
-            ))}
-          </ul>
+          <>
+            <RefreshFailed query={query} />
+            {query.data.length === 0 ? (
+              <p className="text-body-sm text-muted-foreground">
+                No app answers yet. Each app shows up here once it offers its daily summary.
+              </p>
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {query.data.map((card) => (
+                  <AppCard key={card.app} card={card} />
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </CardContent>
     </Card>
