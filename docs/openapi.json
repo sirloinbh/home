@@ -144,6 +144,163 @@
         }
       }
     },
+    "/api/rules/{id}": {
+      "delete": {
+        "summary": "Remove a planning rule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Change a planning rule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "Check the server and database connection",
@@ -268,6 +425,118 @@
           },
           "401": {
             "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rules": {
+      "get": {
+        "summary": "List the planning rules of the signed-in user",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a planning rule (at most one of the kind `limits`)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -419,6 +688,795 @@
         },
         "required": [
           "user"
+        ],
+        "additionalProperties": false
+      },
+      "RuleList": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "rule": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "weekly_target"
+                    },
+                    "activity": {
+                      "type": "string",
+                      "enum": [
+                        "workout",
+                        "study",
+                        "routine",
+                        "task",
+                        "other"
+                      ]
+                    },
+                    "sessions": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 21
+                    },
+                    "minutes": {
+                      "type": "integer",
+                      "minimum": 10,
+                      "maximum": 600
+                    },
+                    "preferredFrom": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "preferredTo": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "notOnConsecutiveDays": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "activity",
+                    "sessions",
+                    "minutes",
+                    "preferredFrom",
+                    "preferredTo",
+                    "notOnConsecutiveDays"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "daily_target"
+                    },
+                    "activity": {
+                      "type": "string",
+                      "enum": [
+                        "workout",
+                        "study",
+                        "routine",
+                        "task",
+                        "other"
+                      ]
+                    },
+                    "minutes": {
+                      "type": "integer",
+                      "minimum": 10,
+                      "maximum": 960
+                    },
+                    "preferredAfter": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "maxBlocks": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 6
+                    },
+                    "minBlockMinutes": {
+                      "type": "integer",
+                      "minimum": 10,
+                      "maximum": 600
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "activity",
+                    "minutes",
+                    "preferredAfter",
+                    "maxBlocks",
+                    "minBlockMinutes"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "project_time"
+                    },
+                    "project": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "hoursPerWeek": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 60
+                    },
+                    "minBlockMinutes": {
+                      "type": "integer",
+                      "minimum": 10,
+                      "maximum": 600
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "project",
+                    "hoursPerWeek",
+                    "minBlockMinutes"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "event_preparation"
+                    },
+                    "event": {
+                      "type": "string",
+                      "enum": [
+                        "interview",
+                        "exam"
+                      ]
+                    },
+                    "blocks": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10
+                    },
+                    "minutes": {
+                      "type": "integer",
+                      "minimum": 10,
+                      "maximum": 600
+                    },
+                    "daysBefore": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 14
+                    },
+                    "lightWorkout": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "event",
+                    "blocks",
+                    "minutes",
+                    "daysBefore",
+                    "lightWorkout"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "limits"
+                    },
+                    "sleepFrom": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
+                    "sleepTo": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
+                    "quietFrom": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
+                    "quietTo": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
+                    "gapMinutes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 120
+                    },
+                    "maxMinutesPerWorkday": {
+                      "type": "integer",
+                      "minimum": 30,
+                      "maximum": 960
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "sleepFrom",
+                    "sleepTo",
+                    "quietFrom",
+                    "quietTo",
+                    "gapMinutes",
+                    "maxMinutesPerWorkday"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "priority": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "rule",
+            "priority",
+            "enabled"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "RuleInput": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "weekly_target"
+                  },
+                  "activity": {
+                    "type": "string",
+                    "enum": [
+                      "workout",
+                      "study",
+                      "routine",
+                      "task",
+                      "other"
+                    ]
+                  },
+                  "sessions": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 21
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 600
+                  },
+                  "preferredFrom": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "preferredTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "notOnConsecutiveDays": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "activity",
+                  "sessions",
+                  "minutes",
+                  "preferredFrom",
+                  "preferredTo",
+                  "notOnConsecutiveDays"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "daily_target"
+                  },
+                  "activity": {
+                    "type": "string",
+                    "enum": [
+                      "workout",
+                      "study",
+                      "routine",
+                      "task",
+                      "other"
+                    ]
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 960
+                  },
+                  "preferredAfter": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxBlocks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 6
+                  },
+                  "minBlockMinutes": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 600
+                  }
+                },
+                "required": [
+                  "kind",
+                  "activity",
+                  "minutes",
+                  "preferredAfter",
+                  "maxBlocks",
+                  "minBlockMinutes"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "project_time"
+                  },
+                  "project": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "hoursPerWeek": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60
+                  },
+                  "minBlockMinutes": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 600
+                  }
+                },
+                "required": [
+                  "kind",
+                  "project",
+                  "hoursPerWeek",
+                  "minBlockMinutes"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "event_preparation"
+                  },
+                  "event": {
+                    "type": "string",
+                    "enum": [
+                      "interview",
+                      "exam"
+                    ]
+                  },
+                  "blocks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 600
+                  },
+                  "daysBefore": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 14
+                  },
+                  "lightWorkout": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "event",
+                  "blocks",
+                  "minutes",
+                  "daysBefore",
+                  "lightWorkout"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "limits"
+                  },
+                  "sleepFrom": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "sleepTo": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "quietFrom": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "quietTo": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "gapMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 120
+                  },
+                  "maxMinutesPerWorkday": {
+                    "type": "integer",
+                    "minimum": 30,
+                    "maximum": 960
+                  }
+                },
+                "required": [
+                  "kind",
+                  "sleepFrom",
+                  "sleepTo",
+                  "quietFrom",
+                  "quietTo",
+                  "gapMinutes",
+                  "maxMinutesPerWorkday"
+                ]
+              }
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rule",
+          "priority",
+          "enabled"
+        ]
+      },
+      "Rule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "rule": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "weekly_target"
+                  },
+                  "activity": {
+                    "type": "string",
+                    "enum": [
+                      "workout",
+                      "study",
+                      "routine",
+                      "task",
+                      "other"
+                    ]
+                  },
+                  "sessions": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 21
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 600
+                  },
+                  "preferredFrom": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "preferredTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "notOnConsecutiveDays": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "activity",
+                  "sessions",
+                  "minutes",
+                  "preferredFrom",
+                  "preferredTo",
+                  "notOnConsecutiveDays"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "daily_target"
+                  },
+                  "activity": {
+                    "type": "string",
+                    "enum": [
+                      "workout",
+                      "study",
+                      "routine",
+                      "task",
+                      "other"
+                    ]
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 960
+                  },
+                  "preferredAfter": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxBlocks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 6
+                  },
+                  "minBlockMinutes": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 600
+                  }
+                },
+                "required": [
+                  "kind",
+                  "activity",
+                  "minutes",
+                  "preferredAfter",
+                  "maxBlocks",
+                  "minBlockMinutes"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "project_time"
+                  },
+                  "project": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "hoursPerWeek": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60
+                  },
+                  "minBlockMinutes": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 600
+                  }
+                },
+                "required": [
+                  "kind",
+                  "project",
+                  "hoursPerWeek",
+                  "minBlockMinutes"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "event_preparation"
+                  },
+                  "event": {
+                    "type": "string",
+                    "enum": [
+                      "interview",
+                      "exam"
+                    ]
+                  },
+                  "blocks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 600
+                  },
+                  "daysBefore": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 14
+                  },
+                  "lightWorkout": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "event",
+                  "blocks",
+                  "minutes",
+                  "daysBefore",
+                  "lightWorkout"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "limits"
+                  },
+                  "sleepFrom": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "sleepTo": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "quietFrom": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "quietTo": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "gapMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 120
+                  },
+                  "maxMinutesPerWorkday": {
+                    "type": "integer",
+                    "minimum": 30,
+                    "maximum": 960
+                  }
+                },
+                "required": [
+                  "kind",
+                  "sleepFrom",
+                  "sleepTo",
+                  "quietFrom",
+                  "quietTo",
+                  "gapMinutes",
+                  "maxMinutesPerWorkday"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "rule",
+          "priority",
+          "enabled"
         ],
         "additionalProperties": false
       }

@@ -5,9 +5,11 @@ import { types } from 'pg';
 
 import { pushLog } from './review-push.js';
 import { registerHealthRoutes } from './routes/health.js';
+import { registerRuleRoutes } from './routes/rules.js';
 import { createErrorHandler, notFound, requestLog } from './routes/shared.js';
 import { setInt8Parser } from './standard/db.js';
 import { apiRateLimit } from './standard/rate-limit.js';
+import { userIdOf } from './standard/user-data.js';
 import { registerPushRoutes, type SendPush, type VapidConfig } from './standard/web-push.js';
 
 // BIGINT ids come back as numbers, and a value above 2^53 throws (ADR-0025, docs/conventions/pg-ids-and-rows.md).
@@ -37,6 +39,9 @@ export function createApp(
   if (options.auth) app.use('/api', options.auth);
   app.get('/api/me', meHandler);
   registerHealthRoutes(app, pool);
+  // Without the shared sign-in (local mode, 127.0.0.1 only, see server.ts) there is one stand-in user.
+  const userOf = options.auth ? userIdOf : () => 'local';
+  registerRuleRoutes(app, pool, userOf);
   registerPushRoutes(app, {
     db: pool,
     vapid: options.push?.vapid,
