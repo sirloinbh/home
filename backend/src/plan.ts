@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 import type { AiService } from './ai-service.js';
-import type { Plan, PlanAnswer, PlanBlock, PlanConflict } from './contract.js';
+import type { Plan, PlanAnswer, PlanBlock, PlanConflict, Schedule } from './contract.js';
 import type { Notification } from './notifier.js';
 import {
   addDays,
@@ -15,8 +15,9 @@ import {
 } from './planner.js';
 import { RULE_COLUMNS, toRule } from './routes/rules.js';
 import { readSchedule } from './schedule.js';
+import { HttpError } from './standard/http.js';
 import { type JobLog, type JobQueue, logJob } from './standard/jobs.js';
-import { type UserDataPool, withUser } from './standard/user-data.js';
+import { type UserDataClient, type UserDataPool, withUser } from './standard/user-data.js';
 
 // #34 Makes the plan and keeps it in planned_blocks: reads the apps and the rules, runs the planner, and stores its
 // proposals. Rows that are still right are not touched, so a second run changes nothing. Every query names the user.
@@ -72,105 +73,167 @@ const shown = (blocks: StoredBlock[], now: Date): PlanBlock[] =>
       status,
     }));
 
-export async function makePlan(options: {
+type PlanOptions = {
   pool: UserDataPool;
   service: AiService | undefined;
   userId: string;
   now?: Date;
   log?: JobLog;
-}): Promise<Plan> {
-  const { pool, service, userId, now = new Date(), log } = options;
+};
+
+/** The days of the plan made at `now`. */
+const planDays = (now: Date) => {
   const from = addDays(seoulDay(now), 1);
-  const to = addDays(from, PLAN_DAYS - 1);
   // The day before Monday too: "not on two days in a row" looks back over the week's edge.
-  const earliest = addDays(mondayOf(from), -1);
-  const schedule = await readSchedule({
-    pool,
-    service,
-    userId,
-    range: { from: earliest, to: addDays(to, PREPARE_DAYS) },
-    log,
-  });
+  return { from, to: addDays(from, PLAN_DAYS - 1), earliest: addDays(mondayOf(from), -1) };
+};
+
+/** What the apps say about the days that matter for the plan. */
+export function readForPlan({ pool, service, userId, now = new Date(), log }: PlanOptions) {
+  const { to, earliest } = planDays(now);
+  const range = { from: earliest, to: addDays(to, PREPARE_DAYS) };
+  return readSchedule({ pool, service, userId, range, log });
+}
+
+/** One plan of a user at a time, or two open screens would each store the same proposals. */
+const lockPlan = (db: UserDataClient, userId: string) =>
+  db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 34))', [userId]);
+
+const storedFrom = async (db: UserDataClient, userId: string, day: string) => {
+  const { rows } = await db.query(
+    `SELECT ${BLOCK_COLUMNS} FROM planned_blocks
+     WHERE user_id = $1 AND starts_at >= $2::date::timestamp AT TIME ZONE 'Asia/Seoul'`,
+    [userId, day],
+  );
+  return rows.map(toBlock);
+};
+
+export async function makePlan(options: PlanOptions): Promise<Plan> {
+  const { pool, userId, now = new Date() } = options;
+  const schedule = await readForPlan({ ...options, now });
+  return withUser(pool, userId, (db) => storePlan(db, userId, schedule, now));
+}
+
+/** Plans with what the apps said and stores the proposals. `db` is in a transaction of the user. */
+export async function storePlan(
+  db: UserDataClient,
+  userId: string,
+  schedule: Schedule,
+  now: Date,
+): Promise<Plan> {
+  const { from, to, earliest } = planDays(now);
   // With an old or missing answer the plan would jump about: work an app already holds would be proposed again.
   const current =
     schedule.connected &&
     schedule.apps.every(({ status }) => status === 'fresh' || status === 'not_connected');
 
-  return withUser(pool, userId, async (db) => {
-    // One plan of a user at a time, or two open screens would each store the same proposals.
-    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 34))', [userId]);
-    const { rows } = await db.query(
-      `SELECT ${BLOCK_COLUMNS} FROM planned_blocks
-       WHERE user_id = $1 AND starts_at >= $2::date::timestamp AT TIME ZONE 'Asia/Seoul'`,
-      [userId, earliest],
-    );
-    const stored = rows.map(toBlock);
-    if (!current) return { current, blocks: shown(stored, now), conflicts: [] };
+  await lockPlan(db, userId);
+  const stored = await storedFrom(db, userId, earliest);
+  if (!current) return { current, blocks: shown(stored, now), conflicts: [] };
 
-    const rules = await db.query(
-      `SELECT ${RULE_COLUMNS} FROM assistant_rules WHERE user_id = $1 AND enabled`,
-      [userId],
-    );
-    const { proposals, conflicts } = planWindow({
-      from,
-      to,
-      busy: [],
-      items: schedule.items,
-      blocks: stored,
-      rules: rules.rows.map(toRule),
-      now,
-    });
-
-    const wanted = new Map(proposals.map((block) => [sameBlock(block), block]));
-    const kept: StoredBlock[] = [];
-    const old: number[] = [];
-    for (const block of stored) {
-      const replaceable = block.status === 'proposed' && seoulDay(block.start) >= from;
-      if (!replaceable || wanted.delete(sameBlock(block))) kept.push(block);
-      else old.push(block.id);
-    }
-    if (old.length > 0)
-      await db.query(
-        `DELETE FROM planned_blocks WHERE user_id = $1 AND id = ANY($2) AND status = 'proposed'`,
-        [userId, old],
-      );
-    for (const block of wanted.values()) {
-      const added = await db.query(
-        `INSERT INTO planned_blocks (user_id, kind, title, starts_at, minutes, rule_id, app, item_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [
-          userId,
-          block.kind,
-          block.title,
-          block.start,
-          block.minutes,
-          block.ruleId,
-          block.app,
-          block.itemId,
-        ],
-      );
-      kept.push({ ...block, id: added.rows[0]?.['id'] as number, status: 'proposed' });
-    }
-    return { current, blocks: shown(kept, now), conflicts };
+  const rules = await db.query(
+    `SELECT ${RULE_COLUMNS} FROM assistant_rules WHERE user_id = $1 AND enabled`,
+    [userId],
+  );
+  const { proposals, conflicts } = planWindow({
+    from,
+    to,
+    busy: [],
+    items: schedule.items,
+    blocks: stored,
+    rules: rules.rows.map(toRule),
+    now,
   });
+
+  const wanted = new Map(proposals.map((block) => [sameBlock(block), block]));
+  const kept: StoredBlock[] = [];
+  const old: number[] = [];
+  for (const block of stored) {
+    const replaceable = block.status === 'proposed' && seoulDay(block.start) >= from;
+    if (!replaceable || wanted.delete(sameBlock(block))) kept.push(block);
+    else old.push(block.id);
+  }
+  if (old.length > 0)
+    await db.query(
+      `DELETE FROM planned_blocks WHERE user_id = $1 AND id = ANY($2) AND status = 'proposed'`,
+      [userId, old],
+    );
+  for (const block of wanted.values()) {
+    const added = await db.query(
+      `INSERT INTO planned_blocks (user_id, kind, title, starts_at, minutes, rule_id, app, item_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [
+        userId,
+        block.kind,
+        block.title,
+        block.start,
+        block.minutes,
+        block.ruleId,
+        block.app,
+        block.itemId,
+      ],
+    );
+    kept.push({ ...block, id: added.rows[0]?.['id'] as number, status: 'proposed' });
+  }
+  return { current, blocks: shown(kept, now), conflicts };
 }
 
-/** Confirms or declines the user's blocks; returns how many changed (one planned again since then is gone). */
-export async function answerBlocks(
-  pool: UserDataPool,
+/** The stored blocks from today on, without planning again. */
+export const listBlocks = (pool: UserDataPool, userId: string, now: Date): Promise<PlanBlock[]> =>
+  withUser(pool, userId, async (db) => shown(await storedFrom(db, userId, seoulDay(now)), now));
+
+/** Confirms or declines the user's blocks; returns the ids that changed (one planned again since then is gone). */
+export async function answerBlocksIn(
+  db: UserDataClient,
   userId: string,
   { ids, status }: PlanAnswer,
-): Promise<number> {
-  const { rows } = await withUser(pool, userId, (db) =>
-    db.query(
-      `UPDATE planned_blocks SET status = $3, updated_at = now()
-       WHERE user_id = $1 AND id = ANY($2)
-         AND (status = 'proposed' OR (status = 'confirmed' AND $3 = 'declined'))
-       RETURNING id`,
-      [userId, ids, status],
-    ),
+): Promise<number[]> {
+  const { rows } = await db.query(
+    `UPDATE planned_blocks SET status = $3, updated_at = now()
+     WHERE user_id = $1 AND id = ANY($2)
+       AND (status = 'proposed' OR (status = 'confirmed' AND $3 = 'declined'))
+     RETURNING id`,
+    [userId, ids, status],
   );
-  return rows.length;
+  return rows.map((row) => row['id'] as number);
+}
+
+export const answerBlocks = async (pool: UserDataPool, userId: string, answer: PlanAnswer) =>
+  (await withUser(pool, userId, (db) => answerBlocksIn(db, userId, answer))).length;
+
+/**
+ * Gives a block the time the owner chose and confirms it: a proposal would be planned again. Returns the block before
+ * and after, and the other blocks at the new time.
+ */
+export async function moveBlock(
+  db: UserDataClient,
+  userId: string,
+  { id, start }: { id: number; start: Date },
+  now: Date,
+) {
+  if (start <= now) throw new HttpError(400, 'Choose a time in the future');
+  await lockPlan(db, userId);
+  const blocks = shown(await storedFrom(db, userId, seoulDay(now)), now);
+  const before = blocks.find((block) => block.id === id);
+  if (!before) throw new HttpError(404, 'This block is no longer in the plan');
+  // The app still has its plan on the old day, so the planner would propose that day again.
+  const ofApp = before.app !== null && before.kind !== 'preparation';
+  if (ofApp && seoulDay(start) !== seoulDay(new Date(before.start)))
+    throw new HttpError(409, `This plan belongs to ${before.app}: change its day there`);
+  await db.query(
+    `UPDATE planned_blocks SET starts_at = $3, status = 'confirmed', updated_at = now()
+     WHERE user_id = $1 AND id = $2`,
+    [userId, id, start],
+  );
+  const after: PlanBlock = { ...before, start: start.toISOString(), status: 'confirmed' };
+  const end = (block: PlanBlock) => Date.parse(block.start) + block.minutes * 60_000;
+  const overlaps = blocks.filter(
+    (block) =>
+      block.id !== id &&
+      Date.parse(block.start) < end(after) &&
+      end(block) > Date.parse(after.start),
+  );
+  return { before, after, overlaps };
 }
 
 const SCHEDULE_URL = '/schedule';
