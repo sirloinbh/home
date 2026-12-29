@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { PgBoss } from 'pg-boss';
 
+import { createAiService } from './ai-service.js';
 import { createApp } from './app.js';
 import { createNotifier, webPushChannel } from './notifier.js';
 import { ownerPush } from './push-owner.js';
@@ -35,16 +36,19 @@ const notifier = createNotifier({
     return running.send(...job);
   },
 });
-// The weekly review comes from shared-ai with this app's service token (AI_SERVICE_URL and AI_SERVICE_TOKEN, a user
-// step: an entry `home:<token>` in shared-ai's AI_SERVICE_TOKENS). Without the token the review push is off.
-const reviews = process.env.AI_SERVICE_TOKEN
-  ? createReviewReader({
+// The apps' plans and the weekly review come from shared-ai with this app's service token (AI_SERVICE_URL and
+// AI_SERVICE_TOKEN, a user step: an entry `home:<token>` in shared-ai's AI_SERVICE_TOKENS). Without the token the
+// Schedule screen says so and the review push is off.
+const service = process.env.AI_SERVICE_TOKEN
+  ? createAiService({
       url: process.env.AI_SERVICE_URL || 'http://shared-ai-api:3111',
       token: process.env.AI_SERVICE_TOKEN,
     })
   : undefined;
-const server = createApp(pool, { auth, push, jobsStatus: jobs.status }).listen(port, host, () =>
-  console.log(`API http://${host}:${port}`),
+const server = createApp(pool, { auth, push, jobsStatus: jobs.status, service }).listen(
+  port,
+  host,
+  () => console.log(`API http://${host}:${port}`),
 );
 // Jobs start after the API listens; a start-up failure is logged and the API keeps serving, and a failed start is
 // retried with a new PgBoss a few times (runtime.ts).
@@ -56,7 +60,7 @@ void jobs.start(
       [
         reviewPushQueue(
           pool,
-          reviews,
+          service && createReviewReader(service),
           jobPush && ((notification) => notifier.notify(jobPush.ownerUserId, notification)),
           logJob,
           { cron: process.env.REVIEW_PUSH_CRON },

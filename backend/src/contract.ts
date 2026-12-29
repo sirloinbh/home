@@ -138,3 +138,75 @@ export const notificationSettingSchema = z.object({
   ...notificationSettingInputSchema.shape,
 });
 export type NotificationSetting = z.infer<typeof notificationSettingSchema>;
+
+// #31 The schedule: `schedule_items` of every app (project-standards docs/ai-tools.md), merged by home.
+
+/** The apps that offer `schedule_items`. */
+export const scheduleApps = [
+  'cert-manager',
+  'job-hunt',
+  'plan-routine',
+  'study-log',
+  'workout-memo',
+] as const;
+
+const scheduleKinds = [
+  'workout',
+  'study',
+  'interview',
+  'exam',
+  'routine',
+  'task',
+  'other',
+] as const;
+export type ScheduleKind = (typeof scheduleKinds)[number];
+
+export const scheduleItemSchema = z.object({
+  /** Stable within its app. */
+  id: z.string().min(1).max(64),
+  kind: z.enum(scheduleKinds),
+  title: z.string().min(1).max(60),
+  /** A Seoul date (some time that day), or a date-time with `+09:00`. */
+  start: z.union([
+    z.iso.date(),
+    z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?\+09:00$/),
+  ]),
+  minutes: z.int().min(1).max(1440).nullable(),
+  /** The time cannot move. */
+  fixed: z.boolean(),
+  status: z.enum(['planned', 'done', 'skipped']),
+  /** Where it opens in its app. */
+  path: z
+    .string()
+    .max(200)
+    .regex(/^\/(?!\/)\S*$/),
+});
+export type ScheduleItem = z.infer<typeof scheduleItemSchema>;
+
+export const scheduleRangeSchema = z
+  .object({ from: z.iso.date('Enter a date'), to: z.iso.date('Enter a date') })
+  .refine(({ from, to }) => from <= to, { path: ['to'], message: 'The end is before the start' })
+  .refine(({ from, to }) => Date.parse(to) - Date.parse(from) <= 61 * 86_400_000, {
+    path: ['to'],
+    message: 'Ask for at most 62 days',
+  });
+export type ScheduleRange = z.infer<typeof scheduleRangeSchema>;
+
+export const scheduleSchema = z.object({
+  /** False: the server has no access to shared-ai yet, so no app was asked. */
+  connected: z.boolean(),
+  items: z.array(z.object({ app: z.enum(scheduleApps), ...scheduleItemSchema.shape })),
+  /**
+   * How each app answered. `fresh`: now. `cached`: it did not, and its last answer (`fetchedAt`) is used.
+   * `unavailable`: it did not, and there is no earlier answer. `not_connected`: shared-ai does not know its plans.
+   */
+  apps: z.array(
+    z.object({
+      app: z.enum(scheduleApps),
+      status: z.enum(['fresh', 'cached', 'unavailable', 'not_connected']),
+      fetchedAt: z.iso.datetime().nullable(),
+    }),
+  ),
+});
+export type Schedule = z.infer<typeof scheduleSchema>;
+export type ScheduleApp = Schedule['apps'][number]['app'];

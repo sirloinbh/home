@@ -1,0 +1,64 @@
+import AxeBuilder from '@axe-core/playwright';
+
+import type { Schedule } from '../shared/contract.js';
+import { expect, expectNoHorizontalOverflow, test } from './support/overflow.js';
+
+const day = (days: number) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(
+    new Date(Date.now() + days * 86_400_000),
+  );
+
+const plans: Schedule = {
+  connected: true,
+  items: [
+    {
+      app: 'workout-memo',
+      id: 'routine-1',
+      kind: 'workout',
+      title: 'Push day',
+      start: day(0),
+      minutes: 60,
+      fixed: false,
+      status: 'planned',
+      path: '/routines',
+    },
+    {
+      app: 'cert-manager',
+      id: 'target-exam-2',
+      kind: 'exam',
+      title: 'SQL Developer certification, a long name that has to wrap',
+      start: `${day(1)}T10:00:00+09:00`,
+      minutes: null,
+      fixed: true,
+      status: 'planned',
+      path: '/certifications/2',
+    },
+  ],
+  apps: [
+    { app: 'workout-memo', status: 'fresh', fetchedAt: new Date().toISOString() },
+    { app: 'study-log', status: 'cached', fetchedAt: new Date().toISOString() },
+    { app: 'cert-manager', status: 'fresh', fetchedAt: new Date().toISOString() },
+  ],
+};
+
+test('the real API says that the test server is not connected to the apps', async ({ page }) => {
+  await page.goto('/schedule');
+  await expect(page.getByRole('heading', { name: 'Schedule', level: 1 })).toBeVisible();
+  await expect(page.getByText('The apps are not connected yet')).toBeVisible();
+});
+
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  test(`the plans of two apps at ${size.width} wide`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.route('**/api/schedule?*', (route) => route.fulfill({ json: plans }));
+    await page.goto('/schedule');
+    await expect(page.getByRole('link', { name: 'Push day' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /SQL Developer/ })).toBeVisible();
+    await expect(page.getByText(/Study Log did not answer/)).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}

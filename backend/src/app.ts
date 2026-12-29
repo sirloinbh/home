@@ -3,10 +3,12 @@ import express from 'express';
 import type { Pool } from 'pg';
 import { types } from 'pg';
 
+import type { AiService } from './ai-service.js';
 import { pushLog } from './review-push.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerRuleRoutes } from './routes/rules.js';
+import { registerScheduleRoutes } from './routes/schedule.js';
 import { createErrorHandler, notFound, requestLog } from './routes/shared.js';
 import { setInt8Parser } from './standard/db.js';
 import { apiRateLimit } from './standard/rate-limit.js';
@@ -26,6 +28,8 @@ export function createApp(
     auth?: express.RequestHandler;
     push?: { vapid: VapidConfig; send: SendPush };
     jobsStatus?: express.RequestHandler;
+    /** shared-ai's service API; left out, the schedule says it is not connected. */
+    service?: AiService;
   } = {},
 ) {
   const app = express();
@@ -44,6 +48,7 @@ export function createApp(
   const userOf = options.auth ? userIdOf : () => 'local';
   registerRuleRoutes(app, pool, userOf);
   registerNotificationRoutes(app, pool, userOf);
+  registerScheduleRoutes(app, pool, userOf, options.service);
   registerPushRoutes(app, {
     db: pool,
     vapid: options.push?.vapid,

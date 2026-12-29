@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import * as webpush from 'web-push';
 
+import { createAiService } from '../src/ai-service.js';
 import type { Notification } from '../src/notifier.js';
 import {
   createPush,
@@ -129,40 +130,23 @@ test('the message is plain text and is cut for the notification', () => {
   assert.ok(long.body.length <= 120 && long.body.endsWith('…'));
 });
 
-test('the reader sends the token only in the header and reads { review }', async () => {
-  const calls: { url: string; init: RequestInit }[] = [];
-  const fetchImpl = (async (url: string, init: RequestInit) => {
-    calls.push({ url, init });
-    return new Response(JSON.stringify({ review }), { status: 200 });
-  }) as unknown as typeof fetch;
-  const reader = createReviewReader({
-    url: 'http://shared-ai-api:3111/',
-    token: 'secret-token',
-    fetchImpl,
-  });
+test('the reader asks as the owner and reads { review }', async () => {
+  const calls: unknown[] = [];
+  const reader = createReviewReader(async (path, body) => (calls.push([path, body]), { review }));
   assert.deepEqual(await reader.latest(), review);
-  assert.equal(calls[0]?.url, 'http://shared-ai-api:3111/api/service/weekly-review');
-  assert.deepEqual(calls[0]?.init.headers, {
-    'content-type': 'application/json',
-    authorization: 'Bearer secret-token',
-  });
-  assert.equal(String(calls[0]?.init.body).includes('secret-token'), false);
-  const none = createReviewReader({
-    url: 'http://x',
-    token: 't',
-    fetchImpl: (async () =>
-      new Response(JSON.stringify({ review: null }), { status: 200 })) as unknown as typeof fetch,
-  });
-  assert.equal(await none.latest(), null);
+  assert.deepEqual(calls, [['weekly-review', { actingUser: 'system' }]]);
+  assert.equal(await createReviewReader(async () => ({ review: null })).latest(), null);
 });
 
 test('a refusal from shared-ai is an HttpError, and a 4xx ends the job without retries', async () => {
   const refuse = (status: number) =>
-    createReviewReader({
-      url: 'http://x',
-      token: 't',
-      fetchImpl: (async () => new Response('{}', { status })) as unknown as typeof fetch,
-    });
+    createReviewReader(
+      createAiService({
+        url: 'http://x',
+        token: 't',
+        fetchImpl: (async () => new Response('{}', { status })) as unknown as typeof fetch,
+      }),
+    );
   await assert.rejects(
     refuse(401).latest(),
     (error) => error instanceof HttpError && error.status === 401,
