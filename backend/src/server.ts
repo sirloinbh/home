@@ -2,18 +2,13 @@ import { Pool } from 'pg';
 import { PgBoss } from 'pg-boss';
 
 import { createApp } from './app.js';
+import { createNotifier, webPushChannel } from './notifier.js';
 import { ownerPush } from './push-owner.js';
-import {
-  createPush,
-  createReviewReader,
-  pushLog,
-  reviewNotifier,
-  reviewPushQueue,
-} from './review-push.js';
+import { createPush, createReviewReader, pushLog, reviewPushQueue } from './review-push.js';
 import { backgroundJobs, shutdownOnce } from './runtime.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
-import { jobBossOptions, jobsModeFromEnv, logJob, startJobs } from './standard/jobs.js';
+import { jobBossOptions, type Jobs, jobsModeFromEnv, logJob, startJobs } from './standard/jobs.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL is required');
@@ -30,6 +25,16 @@ const jobs = backgroundJobs(mode);
 // Web Push (#8) needs the three VAPID values (a user step); without them, or with a malformed one, push is off and the job marks nothing.
 const push = createPush();
 const jobPush = ownerPush(push, process.env.OWNER_USER_ID);
+// Notifications (#37): the notifier queues its deliveries on the jobs once they run.
+let running: Jobs | undefined;
+const notifier = createNotifier({
+  pool,
+  channels: jobPush ? [webPushChannel(pool, jobPush.send, pushLog)] : [],
+  enqueue: async (...job) => {
+    if (!running) throw new Error('Background jobs are not running yet');
+    return running.send(...job);
+  },
+});
 // The weekly review comes from shared-ai with this app's service token (AI_SERVICE_URL and AI_SERVICE_TOKEN, a user
 // step: an entry `home:<token>` in shared-ai's AI_SERVICE_TOKENS). Without the token the review push is off.
 const reviews = process.env.AI_SERVICE_TOKEN
@@ -45,22 +50,23 @@ const server = createApp(pool, { auth, push, jobsStatus: jobs.status }).listen(p
 // retried with a new PgBoss a few times (runtime.ts).
 void jobs.start(
   () => new PgBoss(jobBossOptions(databaseUrl)),
-  (boss) =>
-    startJobs(
+  async (boss) => {
+    running = await startJobs(
       boss,
       [
         reviewPushQueue(
           pool,
           reviews,
-          jobPush && reviewNotifier(pool, jobPush.ownerUserId, jobPush.send, pushLog),
+          jobPush && ((notification) => notifier.notify(jobPush.ownerUserId, notification)),
           logJob,
-          {
-            cron: process.env.REVIEW_PUSH_CRON,
-          },
+          { cron: process.env.REVIEW_PUSH_CRON },
         ),
+        notifier.queue,
       ],
       { mode },
-    ),
+    );
+    return running;
+  },
 );
 const shutdown = shutdownOnce(server, jobs, pool);
 process.on('SIGTERM', () => void shutdown());

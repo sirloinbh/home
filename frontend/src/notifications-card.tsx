@@ -27,7 +27,8 @@ async function loadState(): Promise<State> {
   return { ...config, subscribed: config.enabled ? await pushSubscribed() : false };
 }
 
-export function NotificationsCard() {
+/** `title` names the card where the page itself is already called Notifications. */
+export function NotificationsCard({ title = 'Notifications' }: { title?: string }) {
   const supported = pushSupported();
   const client = useQueryClient();
   const query = useQuery({
@@ -75,7 +76,7 @@ export function NotificationsCard() {
     <Card role="region" aria-labelledby="notifications-title">
       <CardHeader>
         <CardTitle id="notifications-title" asHeading="h2">
-          Notifications
+          {title}
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">

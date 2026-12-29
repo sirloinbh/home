@@ -3,19 +3,18 @@ import test from 'node:test';
 
 import * as webpush from 'web-push';
 
+import type { Notification } from '../src/notifier.js';
 import {
   createPush,
   createReviewReader,
   DEFAULT_REVIEW_PUSH_CRON,
   type Review,
-  reviewMessage,
-  reviewNotifier,
+  reviewNotification,
   reviewPushQueue,
   runReviewPush,
 } from '../src/review-push.js';
 import { HttpError } from '../src/standard/http.js';
 import { NonRetryable } from '../src/standard/jobs.js';
-import type { PushDb, SendResult } from '../src/standard/web-push.js';
 
 const NOW = new Date('2026-12-06T12:00:00.000Z');
 const review: Review = {
@@ -25,66 +24,56 @@ const review: Review = {
   createdAt: '2026-12-06T11:00:00.000Z',
 };
 
-/** review_pushes over memory. */
-function memoryDb() {
-  const pushed = new Set<string>();
-  return {
-    pushed,
-    query: async <R>(text: string, values: unknown[] = []) => {
-      if (/select 1 from review_pushes/i.test(text))
-        return { rows: (pushed.has(values[0] as string) ? [{}] : []) as R[] };
-      if (/insert into review_pushes/i.test(text)) {
-        pushed.add(values[0] as string);
-        return { rows: [] as R[] };
-      }
-      throw new Error(`unexpected query: ${text}`);
-    },
-  };
-}
-
-const result = (part: Partial<SendResult>): SendResult => ({
-  sent: 0,
-  removed: 0,
-  failed: 0,
-  ...part,
+/** review_pushes over memory: the weeks pushed before the notifier. */
+const memoryDb = (...pushed: string[]) => ({
+  query: async <R>(text: string, values: unknown[] = []) => {
+    assert.match(text, /select 1 from review_pushes/i);
+    return { rows: (pushed.includes(values[0] as string) ? [{}] : []) as R[] };
+  },
 });
 
 const logs: Record<string, unknown>[] = [];
 const log = (line: Record<string, unknown>) => void logs.push(line);
 
-test('a recent review that was not pushed is pushed once and marked', async () => {
-  const db = memoryDb();
-  const sent: Review[] = [];
-  const notify = async (r: Review) => (sent.push(r), result({ sent: 1 }));
+test('a recent review goes to the notifier, with the week as its slot', async () => {
+  const asked: Notification[] = [];
   const reader = { latest: async () => review };
-  assert.deepEqual(await runReviewPush(db, reader, notify, log, () => NOW), {
-    pushed: true,
-    weekStart: '2026-11-30',
-  });
-  assert.deepEqual(await runReviewPush(db, reader, notify, log, () => NOW), {
-    pushed: false,
+  const run = (db: ReturnType<typeof memoryDb>, channels: string[]) =>
+    runReviewPush(
+      db,
+      reader,
+      async (notification) => (asked.push(notification), channels),
+      log,
+      () => NOW,
+    );
+  assert.deepEqual(await run(memoryDb(), ['web-push']), { queued: true, weekStart: '2026-11-30' });
+  assert.deepEqual(asked, [reviewNotification(review)]);
+  // The notifier queued nothing: every channel has sent it, or none is on.
+  assert.deepEqual(await run(memoryDb(), []), { queued: false, reason: 'nothing to send' });
+  assert.equal(asked.length, 2);
+  assert.deepEqual(await run(memoryDb('2026-11-30'), ['web-push']), {
+    queued: false,
     reason: 'already pushed',
   });
-  assert.equal(sent.length, 1);
+  assert.equal(asked.length, 2);
 });
 
 test('no review, an old review, and a missing push channel push nothing', async () => {
   const db = memoryDb();
   const notify = async () => assert.fail('nothing should be sent');
   assert.deepEqual(await runReviewPush(db, { latest: async () => null }, notify, log, () => NOW), {
-    pushed: false,
+    queued: false,
     reason: 'no review',
   });
   const old = { ...review, createdAt: '2026-12-01T11:00:00.000Z' };
   assert.deepEqual(await runReviewPush(db, { latest: async () => old }, notify, log, () => NOW), {
-    pushed: false,
+    queued: false,
     reason: 'too old',
   });
   assert.deepEqual(await runReviewPush(db, undefined, undefined, log, () => NOW), {
-    pushed: false,
+    queued: false,
     reason: 'no push channel',
   });
-  assert.equal(db.pushed.size, 0);
 });
 
 test('a review whose createdAt is not a date is not pushed', async () => {
@@ -94,26 +83,10 @@ test('a review whose createdAt is not a date is not pushed', async () => {
   assert.deepEqual(
     await runReviewPush(db, { latest: async () => broken }, notify, log, () => NOW),
     {
-      pushed: false,
+      queued: false,
       reason: 'too old',
     },
   );
-  assert.equal(db.pushed.size, 0);
-});
-
-test('a push that failed on every device is not marked, so the next run tries again', async () => {
-  const db = memoryDb();
-  let delivered = false;
-  const reader = { latest: async () => review };
-  const notify = async () => result(delivered ? { sent: 1, failed: 1 } : { failed: 1 });
-  await assert.rejects(
-    runReviewPush(db, reader, notify, log, () => NOW),
-    /not delivered/,
-  );
-  assert.equal(db.pushed.size, 0);
-  delivered = true;
-  assert.equal((await runReviewPush(db, reader, notify, log, () => NOW)).pushed, true);
-  assert.equal(db.pushed.size, 1);
 });
 
 test('malformed VAPID settings turn push off with one line that holds no value', () => {
@@ -144,60 +117,15 @@ test('malformed VAPID settings turn push off with one line that holds no value',
   }
 });
 
-test('with no device to send to the run ends quietly and the week is not marked', async () => {
-  const reader = { latest: async () => review };
-  for (const answer of [result({}), result({ removed: 2 })]) {
-    const db = memoryDb();
-    const lines: Record<string, unknown>[] = [];
-    assert.deepEqual(
-      await runReviewPush(
-        db,
-        reader,
-        async () => answer,
-        (line) => void lines.push(line),
-        () => NOW,
-      ),
-      { pushed: false, reason: 'no device' },
-    );
-    assert.equal(db.pushed.size, 0);
-    assert.deepEqual(
-      lines.map((line) => line['level']),
-      ['info'],
-    );
-  }
-});
-
-test('the notifier counts devices that got it, are gone, or failed', async () => {
-  const notifierFor = (endpoints: string[], statusCode?: number) => {
-    const db: PushDb = {
-      connect: async () => ({
-        query: async (text) => ({
-          rows: /^SELECT endpoint/.test(text)
-            ? endpoints.map((endpoint) => ({ endpoint, p256dh: 'p', auth: 'a' }))
-            : [],
-        }),
-        release: () => undefined,
-      }),
-    };
-    return reviewNotifier(db, 'owner-1', async () => {
-      if (statusCode) throw Object.assign(new Error('refused'), { statusCode });
-    });
-  };
-  assert.deepEqual(await notifierFor([])(review), result({}));
-  assert.deepEqual(await notifierFor(['https://a'])(review), result({ sent: 1 }));
-  assert.deepEqual(await notifierFor(['https://a'], 410)(review), result({ removed: 1 }));
-  assert.deepEqual(await notifierFor(['https://a'], 500)(review), result({ failed: 1 }));
-});
-
 test('the message is plain text and is cut for the notification', () => {
-  const message = reviewMessage(review);
+  const message = reviewNotification(review);
   assert.equal(message.title, 'Your weekly review is ready');
   assert.equal(
     message.body,
     'Good week. Three workouts and six routine days. Sleep a bit more Review the budget',
   );
   assert.equal(message.url, '/');
-  const long = reviewMessage({ ...review, body: 'word '.repeat(100) });
+  const long = reviewNotification({ ...review, body: 'word '.repeat(100) });
   assert.ok(long.body.length <= 120 && long.body.endsWith('…'));
 });
 
@@ -239,7 +167,7 @@ test('a refusal from shared-ai is an HttpError, and a 4xx ends the job without r
     refuse(401).latest(),
     (error) => error instanceof HttpError && error.status === 401,
   );
-  const queue = reviewPushQueue(memoryDb(), refuse(401), async () => result({ sent: 1 }), log);
+  const queue = reviewPushQueue(memoryDb(), refuse(401), async () => [], log);
   assert.equal(queue.name, 'review-push');
   assert.equal(queue.schedule, DEFAULT_REVIEW_PUSH_CRON);
   await assert.rejects(
@@ -247,7 +175,7 @@ test('a refusal from shared-ai is an HttpError, and a 4xx ends the job without r
     NonRetryable,
   );
   // A 5xx is retried: it stays an ordinary error.
-  const retryable = reviewPushQueue(memoryDb(), refuse(503), async () => result({ sent: 1 }), log);
+  const retryable = reviewPushQueue(memoryDb(), refuse(503), async () => [], log);
   await assert.rejects(
     retryable.handler({}, { id: '1', queue: 'review-push', attempt: 1, requestId: null }),
     (error) => error instanceof HttpError && !(error instanceof NonRetryable),
