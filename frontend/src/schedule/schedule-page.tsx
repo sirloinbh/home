@@ -24,7 +24,8 @@ import {
 const PATH = '/api/schedule';
 
 const kindColors: Record<ScheduleKind, ComponentProps<typeof Badge>['variant']> = {
-  interview: 'destructive',
+  // Not `destructive`: its text cannot be read until design-system#351 is released.
+  interview: 'warning',
   exam: 'warning',
   workout: 'success',
   study: 'default',

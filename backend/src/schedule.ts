@@ -25,7 +25,7 @@ const answerSchema = z.object({
 });
 
 /** The Seoul date of an item. */
-export const dayOf = (item: Pick<ScheduleItem, 'start'>) => item.start.slice(0, 10);
+const dayOf = (item: Pick<ScheduleItem, 'start'>) => item.start.slice(0, 10);
 
 const addDays = (date: string, days: number) =>
   new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);

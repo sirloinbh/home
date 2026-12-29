@@ -33,6 +33,17 @@ const plans: Schedule = {
       status: 'planned',
       path: '/certifications/2',
     },
+    ...(['interview', 'study', 'routine', 'task'] as const).map((kind) => ({
+      app: 'job-hunt' as const,
+      id: kind,
+      kind,
+      title: `A plan of the kind ${kind}`,
+      start: day(2),
+      minutes: null,
+      fixed: true,
+      status: 'planned' as const,
+      path: '/applications/3',
+    })),
   ],
   apps: [
     { app: 'workout-memo', status: 'fresh', fetchedAt: new Date().toISOString() },
