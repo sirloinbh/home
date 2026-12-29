@@ -77,6 +77,8 @@ test('a sentence lists what it would record and nothing runs before the confirma
   expect(urlOf(fetchMock, 0)).toBe(`${ORIGIN}/api/chat/capture`);
   expect(bodyOf(fetchMock, 0)).toEqual({ text: 'bench 60kg 5x5 and lunch kimchi stew 9000 won' });
   expect(screen.getByRole('button', { name: 'Record 2 items' })).toBeInTheDocument();
+  // A screen reader hears that there is something to confirm.
+  expect(screen.getByRole('status')).toHaveTextContent('2 records to confirm');
 });
 
 test('only the approved proposals are confirmed, and each result is shown', async () => {
@@ -88,11 +90,14 @@ test('only the approved proposals are confirmed, and each result is shown', asyn
   type('two things');
   await screen.findByRole('region', { name: 'Records to create' });
   fireEvent.click(screen.getByRole('checkbox', { name: /Money ledger: Add entry/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Record 1 item' }));
+  const record = screen.getByRole('button', { name: 'Record 1 item' });
+  record.focus();
+  fireEvent.click(record);
   expect(await screen.findByText('Done: Added a workout')).toBeInTheDocument();
   expect(urlOf(fetchMock, 1)).toBe(`${ORIGIN}/api/chat/capture/confirm`);
   expect(bodyOf(fetchMock, 1)).toEqual({ captureId: 'c1', approve: ['p1'] });
   expect(screen.queryByRole('region', { name: 'Records to create' })).toBeNull();
+  expect(screen.getByRole('list', { name: 'What was recorded' })).toHaveFocus();
   expect(screen.getByLabelText('What did you do?')).toHaveValue('');
 });
 
@@ -123,10 +128,12 @@ test('while the records are written, cancel and the choices are locked and new t
   fireEvent.click(cancel);
   expect(screen.getByRole('region', { name: 'Records to create' })).toBeInTheDocument();
   const input = screen.getByLabelText('What did you do?');
+  input.focus();
   fireEvent.change(input, { target: { value: 'the next thing' } });
   answer(json(200, { results: proposals.map(({ id }) => ({ id, ok: true, summary: 'Added' })) }));
   expect(await screen.findByText('Recorded.')).toBeInTheDocument();
   expect(input).toHaveValue('the next thing');
+  expect(input).toHaveFocus();
 });
 
 test('a partly failed confirm keeps the sentence and the values that were not recorded', async () => {
@@ -156,8 +163,12 @@ test('cancelling records nothing', async () => {
   show();
   type('two things');
   await screen.findByRole('region', { name: 'Records to create' });
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  const cancel = screen.getByRole('button', { name: 'Cancel' });
+  cancel.focus();
+  fireEvent.click(cancel);
   expect(screen.queryByRole('region', { name: 'Records to create' })).toBeNull();
+  expect(screen.getByLabelText('What did you do?')).toHaveFocus();
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
