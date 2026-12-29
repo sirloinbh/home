@@ -3,6 +3,7 @@
 // writes docs/openapi.json; a test fails when it is out of date or when the table and the routes differ.
 import { z } from 'zod/v4';
 
+import { ruleInputSchema, savedRuleSchema } from './contract.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
 // What the routes send. `response: [name, schema]` below puts it in the document, and a test checks the real answers
@@ -35,6 +36,27 @@ export const operations: Record<string, Operation> = {
     summary: 'Show the signed-in user',
     response: ['Me', meSchema],
     status: [200, 401, 503],
+  },
+  'GET /api/rules': {
+    summary: 'List the planning rules of the signed-in user',
+    response: ['RuleList', z.array(savedRuleSchema)],
+    status: [200],
+  },
+  'POST /api/rules': {
+    summary: 'Add a planning rule (at most one of the kind `limits`)',
+    body: ['RuleInput', ruleInputSchema],
+    response: ['Rule', savedRuleSchema],
+    status: [201, 400, 409],
+  },
+  'PUT /api/rules/:id': {
+    summary: 'Change a planning rule',
+    body: ['RuleInput', ruleInputSchema],
+    response: ['Rule', savedRuleSchema],
+    status: [200, 400, 404, 409],
+  },
+  'DELETE /api/rules/:id': {
+    summary: 'Remove a planning rule',
+    status: [204, 400, 404],
   },
   'GET /api/push/config': {
     summary:
