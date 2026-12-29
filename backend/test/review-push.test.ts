@@ -9,11 +9,13 @@ import {
   DEFAULT_REVIEW_PUSH_CRON,
   type Review,
   reviewMessage,
+  reviewNotifier,
   reviewPushQueue,
   runReviewPush,
 } from '../src/review-push.js';
 import { HttpError } from '../src/standard/http.js';
 import { NonRetryable } from '../src/standard/jobs.js';
+import type { PushDb, SendResult } from '../src/standard/web-push.js';
 
 const NOW = new Date('2026-12-06T12:00:00.000Z');
 const review: Review = {
@@ -40,13 +42,20 @@ function memoryDb() {
   };
 }
 
+const result = (part: Partial<SendResult>): SendResult => ({
+  sent: 0,
+  removed: 0,
+  failed: 0,
+  ...part,
+});
+
 const logs: Record<string, unknown>[] = [];
 const log = (line: Record<string, unknown>) => void logs.push(line);
 
 test('a recent review that was not pushed is pushed once and marked', async () => {
   const db = memoryDb();
   const sent: Review[] = [];
-  const notify = async (r: Review) => (sent.push(r), true);
+  const notify = async (r: Review) => (sent.push(r), result({ sent: 1 }));
   const reader = { latest: async () => review };
   assert.deepEqual(await runReviewPush(db, reader, notify, log, () => NOW), {
     pushed: true,
@@ -92,11 +101,11 @@ test('a review whose createdAt is not a date is not pushed', async () => {
   assert.equal(db.pushed.size, 0);
 });
 
-test('a push that no device received is not marked, so the next run tries again', async () => {
+test('a push that failed on every device is not marked, so the next run tries again', async () => {
   const db = memoryDb();
   let delivered = false;
   const reader = { latest: async () => review };
-  const notify = async () => delivered;
+  const notify = async () => result(delivered ? { sent: 1, failed: 1 } : { failed: 1 });
   await assert.rejects(
     runReviewPush(db, reader, notify, log, () => NOW),
     /not delivered/,
@@ -133,6 +142,51 @@ test('malformed VAPID settings turn push off with one line that holds no value',
     for (const value of Object.values({ ...good, ...bad }))
       assert.equal(String(lines[0]?.['message']).includes(value), false);
   }
+});
+
+test('with no device to send to the run ends quietly and the week is not marked', async () => {
+  const reader = { latest: async () => review };
+  for (const answer of [result({}), result({ removed: 2 })]) {
+    const db = memoryDb();
+    const lines: Record<string, unknown>[] = [];
+    assert.deepEqual(
+      await runReviewPush(
+        db,
+        reader,
+        async () => answer,
+        (line) => void lines.push(line),
+        () => NOW,
+      ),
+      { pushed: false, reason: 'no device' },
+    );
+    assert.equal(db.pushed.size, 0);
+    assert.deepEqual(
+      lines.map((line) => line['level']),
+      ['info'],
+    );
+  }
+});
+
+test('the notifier counts devices that got it, are gone, or failed', async () => {
+  const notifierFor = (endpoints: string[], statusCode?: number) => {
+    const db: PushDb = {
+      connect: async () => ({
+        query: async (text) => ({
+          rows: /^SELECT endpoint/.test(text)
+            ? endpoints.map((endpoint) => ({ endpoint, p256dh: 'p', auth: 'a' }))
+            : [],
+        }),
+        release: () => undefined,
+      }),
+    };
+    return reviewNotifier(db, 'owner-1', async () => {
+      if (statusCode) throw Object.assign(new Error('refused'), { statusCode });
+    });
+  };
+  assert.deepEqual(await notifierFor([])(review), result({}));
+  assert.deepEqual(await notifierFor(['https://a'])(review), result({ sent: 1 }));
+  assert.deepEqual(await notifierFor(['https://a'], 410)(review), result({ removed: 1 }));
+  assert.deepEqual(await notifierFor(['https://a'], 500)(review), result({ failed: 1 }));
 });
 
 test('the message is plain text and is cut for the notification', () => {
@@ -185,7 +239,7 @@ test('a refusal from shared-ai is an HttpError, and a 4xx ends the job without r
     refuse(401).latest(),
     (error) => error instanceof HttpError && error.status === 401,
   );
-  const queue = reviewPushQueue(memoryDb(), refuse(401), async () => true, log);
+  const queue = reviewPushQueue(memoryDb(), refuse(401), async () => result({ sent: 1 }), log);
   assert.equal(queue.name, 'review-push');
   assert.equal(queue.schedule, DEFAULT_REVIEW_PUSH_CRON);
   await assert.rejects(
@@ -193,7 +247,7 @@ test('a refusal from shared-ai is an HttpError, and a 4xx ends the job without r
     NonRetryable,
   );
   // A 5xx is retried: it stays an ordinary error.
-  const retryable = reviewPushQueue(memoryDb(), refuse(503), async () => true, log);
+  const retryable = reviewPushQueue(memoryDb(), refuse(503), async () => result({ sent: 1 }), log);
   await assert.rejects(
     retryable.handler({}, { id: '1', queue: 'review-push', attempt: 1, requestId: null }),
     (error) => error instanceof HttpError && !(error instanceof NonRetryable),
