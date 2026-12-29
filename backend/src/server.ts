@@ -27,7 +27,7 @@ const host = listenHost(auth !== undefined);
 // Without the shared sign-in this is a local or test server (the e2e API, a dev run): no jobs unless JOBS_MODE says so.
 const mode = process.env.JOBS_MODE || auth ? jobsModeFromEnv() : 'off';
 const jobs = backgroundJobs(mode);
-// Web Push (#8) needs the three VAPID values (a user step); without them push is off and the job marks nothing.
+// Web Push (#8) needs the three VAPID values (a user step); without them, or with a malformed one, push is off and the job marks nothing.
 const push = createPush();
 const jobPush = ownerPush(push, process.env.OWNER_USER_ID);
 // The weekly review comes from shared-ai with this app's service token (AI_SERVICE_URL and AI_SERVICE_TOKEN, a user

@@ -91,13 +91,28 @@ export function reviewNotifier(
     (await sendToUser(db, ownerUserId, send, reviewMessage(review), { log })).sent > 0;
 }
 
-/** `undefined` while the VAPID keys are not set (a user step): then nothing is pushed or marked. */
+/**
+ * `undefined` while the VAPID keys are not set (a user step): then nothing is pushed or marked. A malformed value also
+ * turns push off, with one error line that names the setting but not its value: an optional feature must not stop the
+ * API from starting (#48).
+ */
 export function createPush(
   env: Record<string, string | undefined> = process.env,
+  log: JobLog = logJob,
 ): { vapid: VapidConfig; send: SendPush } | undefined {
   const vapid = vapidFromEnv(env);
   if (!vapid) return undefined;
-  return { vapid, send: createSender(vapid, webpush) };
+  try {
+    return { vapid, send: createSender(vapid, webpush) };
+  } catch (error) {
+    // web-push repeats a bad subject (an email address) in its message.
+    const message = Object.values(vapid).reduce(
+      (text, value) => text.replaceAll(value, '[hidden]'),
+      error instanceof Error ? error.message : 'unknown error',
+    );
+    log({ level: 'error', event: 'push_setup_failed', message });
+    return undefined;
+  }
 }
 
 /** The push failure lines go to the same structured log as the jobs. */
