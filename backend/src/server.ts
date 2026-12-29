@@ -4,6 +4,7 @@ import { PgBoss } from 'pg-boss';
 import { createAiService } from './ai-service.js';
 import { createApp } from './app.js';
 import { createNotifier, webPushChannel } from './notifier.js';
+import { PLAN_QUEUE, planQueue } from './plan.js';
 import { ownerPush } from './push-owner.js';
 import { createPush, createReviewReader, pushLog, reviewPushQueue } from './review-push.js';
 import { backgroundJobs, shutdownOnce } from './runtime.js';
@@ -45,7 +46,16 @@ const service = process.env.AI_SERVICE_TOKEN
       token: process.env.AI_SERVICE_TOKEN,
     })
   : undefined;
-const server = createApp(pool, { auth, push, jobsStatus: jobs.status, service }).listen(
+/** After a rule change. The Schedule screen plans again as well, so a job that cannot be queued is only logged. */
+const replan = (userId: string) =>
+  void running?.send(PLAN_QUEUE, { userId }, { key: userId }).catch((error: unknown) =>
+    logJob({
+      level: 'error',
+      event: 'plan_not_queued',
+      message: error instanceof Error ? error.message : 'unknown error',
+    }),
+  );
+const server = createApp(pool, { auth, push, jobsStatus: jobs.status, service, replan }).listen(
   port,
   host,
   () => console.log(`API http://${host}:${port}`),
@@ -65,6 +75,12 @@ void jobs.start(
           logJob,
           { cron: process.env.REVIEW_PUSH_CRON },
         ),
+        planQueue({
+          pool,
+          service,
+          ownerUserId: process.env.OWNER_USER_ID?.trim() || undefined,
+          notify: jobPush && notifier.notify,
+        }),
         notifier.queue,
       ],
       { mode },

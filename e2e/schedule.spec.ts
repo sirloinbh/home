@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 
-import type { Schedule } from '../shared/contract.js';
+import type { Plan, Schedule } from '../shared/contract.js';
 import { expect, expectNoHorizontalOverflow, test } from './support/overflow.js';
 
 const day = (days: number) =>
@@ -52,6 +52,24 @@ const plans: Schedule = {
   ],
 };
 
+const block = {
+  kind: 'preparation' as const,
+  title: 'Prepare: an interview with a long name that has to wrap on a phone',
+  start: `${day(1)}T00:00:00.000Z`,
+  minutes: 60,
+  app: null,
+  itemId: null,
+};
+const plan: Plan = {
+  current: true,
+  blocks: [
+    { ...block, id: 1, status: 'proposed' },
+    { ...block, id: 2, kind: 'project', title: 'home', status: 'proposed' },
+    { ...block, id: 3, kind: 'project', title: 'A confirmed project', status: 'confirmed' },
+  ],
+  conflicts: [{ kind: 'overlap', day: day(2), titles: ['An interview', 'An exam'] }],
+};
+
 test('the real API says that the test server is not connected to the apps', async ({ page }) => {
   await page.goto('/schedule');
   await expect(page.getByRole('heading', { name: 'Schedule', level: 1 })).toBeVisible();
@@ -65,7 +83,10 @@ for (const size of [
   test(`the plans of two apps at ${size.width} wide`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.route('**/api/schedule?*', (route) => route.fulfill({ json: plans }));
+    await page.route('**/api/plan', (route) => route.fulfill({ json: plan }));
     await page.goto('/schedule');
+    await expect(page.getByRole('button', { name: 'Confirm all' })).toBeVisible();
+    await expect(page.getByText('A confirmed project')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Push day' })).toBeVisible();
     await expect(page.getByRole('link', { name: /SQL Developer/ })).toBeVisible();
     await expect(page.getByText(/Study Log did not answer/)).toBeVisible();

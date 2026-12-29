@@ -7,6 +7,7 @@ import type { AiService } from './ai-service.js';
 import { pushLog } from './review-push.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
+import { registerPlanRoutes } from './routes/plan.js';
 import { registerRuleRoutes } from './routes/rules.js';
 import { registerScheduleRoutes } from './routes/schedule.js';
 import { createErrorHandler, notFound, requestLog } from './routes/shared.js';
@@ -30,6 +31,8 @@ export function createApp(
     jobsStatus?: express.RequestHandler;
     /** shared-ai's service API; left out, the schedule says it is not connected. */
     service?: AiService;
+    /** Queues a new plan after a rule changed. */
+    replan?: (userId: string) => void;
   } = {},
 ) {
   const app = express();
@@ -46,9 +49,10 @@ export function createApp(
   registerHealthRoutes(app, pool);
   // Without the shared sign-in (local mode, 127.0.0.1 only, see server.ts) there is one stand-in user.
   const userOf = options.auth ? userIdOf : () => 'local';
-  registerRuleRoutes(app, pool, userOf);
+  registerRuleRoutes(app, pool, userOf, options.replan);
   registerNotificationRoutes(app, pool, userOf);
   registerScheduleRoutes(app, pool, userOf, options.service);
+  registerPlanRoutes(app, pool, userOf, options.service);
   registerPushRoutes(app, {
     db: pool,
     vapid: options.push?.vapid,

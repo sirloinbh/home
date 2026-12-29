@@ -7,6 +7,8 @@ import {
   notificationKinds,
   notificationSettingInputSchema,
   notificationSettingSchema,
+  planAnswerSchema,
+  planSchema,
   ruleInputSchema,
   savedRuleSchema,
   scheduleRangeSchema,
@@ -82,6 +84,18 @@ export const operations: Record<string, Operation> = {
     summary: 'List the plans of every app between two dates (at most 62 days)',
     query: scheduleRangeSchema,
     response: ['Schedule', scheduleSchema],
+    status: [200, 400],
+  },
+  'POST /api/plan': {
+    summary:
+      'Plan the next 7 days again and list the blocks from today on and the conflicts; the same plans and rules change nothing',
+    response: ['Plan', planSchema],
+    status: [200],
+  },
+  'POST /api/plan/answer': {
+    summary: 'Confirm or decline blocks; answers how many were changed',
+    body: ['PlanAnswer', planAnswerSchema],
+    response: ['PlanAnswered', z.object({ changed: z.int() })],
     status: [200, 400],
   },
   'GET /api/push/config': {
