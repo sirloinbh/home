@@ -1,3 +1,4 @@
+import { reportUnauthorized } from './lib/api';
 import { APPS } from './lib/apps';
 
 // #1312 Today across the apps. shared-ai calls each app's read-only today_summary tool and answers
@@ -27,6 +28,8 @@ export async function fetchToday(origin: string, signal?: AbortSignal): Promise<
   } catch {
     throw new Error('Cannot reach the AI service');
   }
+  // The session ended: the sign-in gate takes over (#57). The card still shows the message until then.
+  if (response.status === 401) reportUnauthorized();
   if (!response.ok) {
     const data = (await response.json().catch(() => null)) as { error?: unknown } | null;
     throw new Error(
