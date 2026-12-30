@@ -24,12 +24,18 @@ async function get(pool: Pool, path: string, init?: RequestInit) {
   }
 }
 
-test('GET /api/health answers ok when the database responds', async () => {
+test('GET /api/health answers ok and the deployed commit when the database responds', async (t) => {
+  const before = process.env['APP_COMMIT'];
+  t.after(() => {
+    if (before === undefined) delete process.env['APP_COMMIT'];
+    else process.env['APP_COMMIT'] = before;
+  });
+  process.env['APP_COMMIT'] = '0123456789ab';
   const res = await get(
     fakePool(async () => ({ rows: [] })),
     '/api/health',
   );
-  assert.deepEqual(res, { status: 200, body: { status: 'ok' } });
+  assert.deepEqual(res, { status: 200, body: { status: 'ok', commit: '0123456789ab' } });
   expectResponse(operations, 'GET /api/health', { status: res.status, data: res.body });
 });
 

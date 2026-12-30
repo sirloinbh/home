@@ -22,7 +22,7 @@ import { buildOpenApi, type Operation } from './standard/openapi.js';
 
 // What the routes send. `response: [name, schema]` below puts it in the document, and a test checks the real answers
 // with expectResponse (test/standard/response.ts), so the document and the API cannot drift apart.
-export const healthSchema = z.object({ status: z.literal('ok') });
+export const healthSchema = z.object({ status: z.literal('ok'), commit: z.string().nullable() });
 export const meSchema = z.object({
   user: z.object({
     id: z.string(),
