@@ -1,3 +1,5 @@
+import { reportUnauthorized } from './lib/api';
+
 // #3 The latest weekly review (project-standards#1316). shared-ai writes one review per week (Sunday 20:00 in
 // Asia/Seoul) and answers `POST /api/chat/weekly-review` with `{ review }`, where `review` is null before the first one.
 // The request goes to shared-ai with the shared session cookie, like the AI shell; the guard header is the same.
@@ -21,6 +23,8 @@ export async function fetchWeeklyReview(
   } catch {
     throw new Error('Cannot reach the AI service');
   }
+  // The session ended: the sign-in gate takes over (#57). The card still shows the message until then.
+  if (response.status === 401) reportUnauthorized();
   if (!response.ok) {
     const data = (await response.json().catch(() => null)) as { error?: unknown } | null;
     throw new Error(

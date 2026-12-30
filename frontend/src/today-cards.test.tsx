@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { onUnauthorized } from './lib/api';
 import { createQueryClient } from './lib/query';
 import type { useLatestInsights } from './reports/reports-data';
 import { TodayCards } from './today-cards';
@@ -173,4 +174,19 @@ test('coming back to the window within 30 seconds sends no request, later it doe
   vi.setSystemTime(Date.now() + 2_000);
   focus();
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+});
+
+test('an expired session is reported to the sign-in gate once, and other errors are not (#57)', async () => {
+  const signIn = vi.fn();
+  const stop = onUnauthorized(signIn);
+  try {
+    vi.stubGlobal('fetch', answer(403, { error: 'Not allowed' }));
+    await expect(fetchToday('https://ai.daysofme.com')).rejects.toThrow('Not allowed');
+    expect(signIn).not.toHaveBeenCalled();
+    vi.stubGlobal('fetch', answer(401, { error: 'Sign in first' }));
+    await expect(fetchToday('https://ai.daysofme.com')).rejects.toThrow('Sign in first');
+    expect(signIn).toHaveBeenCalledTimes(1);
+  } finally {
+    stop();
+  }
 });

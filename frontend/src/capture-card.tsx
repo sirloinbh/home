@@ -15,7 +15,7 @@ import {
   nameText,
   proposeCapture,
   type Proposed,
-  valueLines,
+  valueRows,
 } from './lib/ai-capture';
 import { aiOrigin } from './lib/ai-chat';
 import { ROOT_DOMAIN } from './lib/auth-config';
@@ -32,6 +32,31 @@ type Recorded = CaptureResult & { proposal: CaptureProposal | undefined };
 /** "Workout memo: Add workout". */
 const proposalName = (proposal: CaptureProposal) =>
   `${nameText(proposal.app)}: ${nameText(proposal.tool)}`;
+
+/** The values a proposal would record, one label with its lines per row. The AI panel shows them the same way. */
+function ProposalValues({ input, id }: { input: unknown; id?: string }) {
+  const rows = valueRows(input);
+  if (rows.length === 0) return null;
+  return (
+    <dl
+      id={id}
+      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-body-sm text-muted-foreground"
+    >
+      {rows.map(({ label, lines }, row) => (
+        <div key={row} className="col-span-2 grid grid-cols-subgrid">
+          <dt>{label}</dt>
+          <dd className="min-w-0 break-words text-foreground">
+            {lines.map((line, index) => (
+              <span key={index} className="block">
+                {line}
+              </span>
+            ))}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /** `origin` is for tests; in the app it comes from the address (null where there is no AI service). */
 export function CaptureCard({ origin }: { origin?: string | null }) {
@@ -177,6 +202,7 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
                       id={id}
                       checked={!skipped.has(proposal.id)}
                       disabled={busy}
+                      aria-describedby={`${id}-values`}
                       onCheckedChange={(checked) =>
                         setSkipped((previous) => {
                           const next = new Set(previous);
@@ -186,15 +212,10 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
                         })
                       }
                     />
-                    <Label
-                      htmlFor={id}
-                      className="flex min-w-0 flex-col items-start gap-1 font-normal"
-                    >
-                      <span className="font-medium">{proposalName(proposal)}</span>
-                      <span className="text-body-sm break-words text-muted-foreground">
-                        {valueLines(proposal.input).join(' · ')}
-                      </span>
-                    </Label>
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <Label htmlFor={id}>{proposalName(proposal)}</Label>
+                      <ProposalValues input={proposal.input} id={`${id}-values`} />
+                    </div>
                   </li>
                 );
               })}
@@ -227,11 +248,10 @@ export function CaptureCard({ origin }: { origin?: string | null }) {
                 {result.ok ? 'Done: ' : 'Failed: '}
                 {result.summary}
                 {!result.ok && result.proposal ? (
-                  <span className="block break-words text-muted-foreground">
-                    {[proposalName(result.proposal), ...valueLines(result.proposal.input)].join(
-                      ' · ',
-                    )}
-                  </span>
+                  <div className="text-muted-foreground">
+                    {proposalName(result.proposal)}
+                    <ProposalValues input={result.proposal.input} />
+                  </div>
                 ) : null}
               </li>
             ))}

@@ -1,9 +1,8 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { CaptureCard } from './capture-card';
-import { nameText, valueLines } from './lib/ai-capture';
 import { createQueryClient } from './lib/query';
 import { TodayCards } from './today-cards';
 
@@ -57,21 +56,15 @@ const type = (text: string) => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-test('names and values read as plain text', () => {
-  expect(nameText('workout_memo')).toBe('Workout memo');
-  expect(valueLines({ name: 'Bench press', weightKg: 60, note: '', skipped: null })).toEqual([
-    'Name: Bench press',
-    'WeightKg: 60',
-  ]);
-});
-
 test('a sentence lists what it would record and nothing runs before the confirmation', async () => {
   const fetchMock = serve(json(200, { captureId: 'c1', proposals, note: '' }));
   show();
   type('bench 60kg 5x5 and lunch kimchi stew 9000 won');
   const list = await screen.findByRole('region', { name: 'Records to create' });
   expect(list).toHaveTextContent('Workout memo: Add workout');
-  expect(list).toHaveTextContent('Name: Bench press');
+  // Each value has its label, and the checkbox of the record is described by them.
+  const values = within(list).getByRole('checkbox', { name: 'Workout memo: Add workout' });
+  expect(values).toHaveAccessibleDescription('Name Bench press Weight kg 60 Sets 5 Reps 5');
   expect(list).toHaveTextContent('Money ledger: Add entry');
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(urlOf(fetchMock, 0)).toBe(`${ORIGIN}/api/chat/capture`);
@@ -153,7 +146,7 @@ test('a partly failed confirm keeps the sentence and the values that were not re
   expect(screen.getByLabelText('What did you do?')).toHaveValue('two things');
   expect(list).toHaveTextContent('Failed: The app does not answer');
   expect(list).toHaveTextContent(
-    'Money ledger: Add entry · Memo: Lunch kimchi stew · Amount: 9000',
+    /Money ledger: Add entry\s*Memo\s*Lunch kimchi stew\s*Amount\s*9000/,
   );
   expect(list).not.toHaveTextContent('Bench press');
 });
