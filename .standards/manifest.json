@@ -1,5 +1,5 @@
 {
-  "centralSha": "bdb4990e7711f800e47331e9b01e3fa37d0e9ade",
+  "centralSha": "bd71f183b59f72078c49c7f94bb42019ca70b70d",
   "profile": "app",
   "project": "home",
   "files": {
@@ -145,12 +145,12 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "ab19038a5503aa67e39dc12d5492aefdb09b9d5e6de8209bb094ced361701486",
+      "sha256": "e6c67f25d62afd093729f1e6face63564ed07518ec4931b36b94f4be6766d12d",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".github/workflows/dependabot-auto-merge.yml": {
       "mode": "full",
-      "sha256": "2b45685a99e6056f5492f2b0ce30bdec388685b62a7ff441e44bd07faaffd61f",
+      "sha256": "669569e924f13859417557aba6494e133a0870a042e643cb222116c9564f0163",
       "source": "templates/app/.github/workflows/dependabot-auto-merge.yml"
     },
     ".gitignore": {
@@ -280,7 +280,7 @@
     },
     "AGENTS.md": {
       "mode": "full",
-      "sha256": "972d0d5c91a6ad88006895d1bf9bce882b9ac6cb7a9d42ffe8e837ee9a7b61ed",
+      "sha256": "0de31193cab46ccd9b01247eb40aa16f3477be5a86329caf8ea226cab8c2ed7e",
       "source": "templates/app/AGENTS.md.tmpl"
     },
     "backend/.gitignore": {
@@ -356,7 +356,7 @@
     },
     "backend/src/standard/http.ts": {
       "mode": "full",
-      "sha256": "6332509e675a7f26ddf2bb37d8b46818849cfad7e16683f6025f61015a853f04",
+      "sha256": "d9366b0a9fab044653811f04ee1add1f290505764cf27590406a643e32159cce",
       "source": "templates/app/backend/src/standard/http.ts"
     },
     "backend/src/standard/jobs.ts": {
@@ -371,7 +371,7 @@
     },
     "backend/src/standard/level.ts": {
       "mode": "full",
-      "sha256": "e451ff2f9536bf0948b4cabd9dd9eabd298a308dc4be527b4ab602633f2c4353",
+      "sha256": "698b6e8039c86fddafb4b6d8d667439b09e7d4b610f35cabeaa0310db81d098a",
       "source": "templates/app/backend/src/standard/level.ts"
     },
     "backend/src/standard/migrate.ts": {
@@ -409,9 +409,14 @@
       "sha256": "520dcc7a1f0039583cd76d6cc1833d7fea4333c4518fb7d00d26871ddcc7f6b9",
       "source": "templates/user-data/backend/src/standard/user-data.ts"
     },
+    "backend/src/standard/web-push-operations.ts": {
+      "mode": "full",
+      "sha256": "cda5ccac1b79c18f26d374ac4f8c35589600fd3178bf831569923fc6d996a915",
+      "source": "templates/web-push/backend/src/standard/web-push-operations.ts"
+    },
     "backend/src/standard/web-push.ts": {
       "mode": "full",
-      "sha256": "f1bb7a8151fc2144a32e0af83fc19acabcde8ae679ca0783fe35ed3208e9aa74",
+      "sha256": "6a23a113bc64d16ca60e33ecdae7337d2139d2baa98e07a44e829d03509f69bf",
       "source": "templates/web-push/backend/src/standard/web-push.ts"
     },
     "backend/test/standard-api.test.ts": {
@@ -421,7 +426,7 @@
     },
     "backend/test/standard-level.test.ts": {
       "mode": "full",
-      "sha256": "6039eb15388058563a56ab1a4e54c76e7ce8184149532a7ddc34efd076315a26",
+      "sha256": "02ab1b818cb0ac45d8ea584175a562d5875f40b6e7733a508523b0d9fbdf9ecf",
       "source": "templates/app/backend/test/standard-level.test.ts"
     },
     "backend/test/standard-migrations.test.ts": {
@@ -649,7 +654,7 @@
     },
     "frontend/public/sw.js": {
       "mode": "full",
-      "sha256": "f21299e1b65d15b6f4faeca257eaf9ef20ce4df8a87d35c49ea9916769a2e0d0",
+      "sha256": "b40323fa9a632eed25dc2b3dc754ad186371f7f90c6469b309999fb7e39c45f5",
       "source": "templates/app/frontend/public/sw.js.tmpl"
     },
     "frontend/public/theme-init.js": {
@@ -2314,12 +2319,12 @@
     },
     "frontend/src/level/level-page.test.tsx": {
       "mode": "full",
-      "sha256": "c709417c0e8af2e260d1673466c265560251cc3ec6bbb51fe7b10e30873e05dc",
+      "sha256": "f394d3c2d6b3460c902124c794b477d804f92b69b1775673b4f118c96cb36f2d",
       "source": "templates/query/frontend/src/level/level-page.test.tsx"
     },
     "frontend/src/level/level-page.tsx": {
       "mode": "full",
-      "sha256": "344cb1a1d83320667e1edea83ae9c97c355d6d03752878b11c243b7e47bad7a2",
+      "sha256": "06851a1a6666c69dd5f50a2f1d99d121dd09042d5991d3c5c22f3094274df389",
       "source": "templates/query/frontend/src/level/level-page.tsx"
     },
     "frontend/src/level/level-results.tsx": {
